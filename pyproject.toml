@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "kivoseal"
+version = "0.2.0"
+description = "A small authenticated encryption wrapper"
+requires-python = ">=3.10"
+dependencies = ["cryptography>=41"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[project.urls]
+Repository = "https://github.com/MohanDholu/kivoseal"

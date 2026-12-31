@@ -1,0 +1,9 @@
+{
+  "key_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+  "password": "interoperability test passphrase",
+  "plaintext": "Sealbox interoperability test",
+  "python_key_token": "U0JYMRqDQGxYvpsUAaQ6vCQxPK7Iq6hMZu096VvshK9WgP2z_sBxFKTb7ZkbRwyEuUseVUd58SLGct8UJA==",
+  "python_password_token": "U0JQMT8zLaeLh3llULj75EWwvVNzttsGQKqvRF9x8LZ6q15tE2BreUqBPuL2w3aoDYwVYP0D-RMmcA5G4D6Iep_oncbwaF5eZHlBKoQ=",
+  "go_key_token": "U0JYMWWfpzXlJWaBAxaVdezJTigOczUtDTr44NBpiiaj2xGNc3V5KWRE2utwSeldDYj__s_HcTSKdCkjLQ==",
+  "go_password_token": "U0JQMU9SK3ODBKdOFLtAdXu_JMHQzim6Fa0Wb3nJkGy-0d_5dVR254DcYURVLQ6ndxVKAmAWd05m4Hh6puK33ZHLBenRDeyzx8IIvBM="
+}
