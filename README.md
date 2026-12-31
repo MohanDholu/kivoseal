@@ -1,4 +1,4 @@
-# KivoSeal example
+# KivoSeal
 
 A small Python library for authenticated encryption with AES-256-GCM, implemented by the cryptography package.
 
@@ -39,7 +39,7 @@ The token contains a version marker, random 12-byte nonce and authenticated ciph
 
 Keep the 32-byte key secret in a managed key store. Retain it securely if you need to decrypt later. Never publish keys or log them. Losing the key prevents recovery. Random nonces are appropriate for bounded usage. High-volume deployments need a nonce and key-rotation strategy with usage limits. This example handles data in memory and does not implement streaming or key exchange.
 
-This is a starter implementation, without an independent security audit. Before a public release, arrange a security review, choose a license, check package-name availability, and pin and audit dependencies in your release process. The distribution name is a placeholder.
+This library has not received an independent security audit. See [SECURITY.md](SECURITY.md) for deployment guidance and the scope of the review.
 
 ## Password protection
 
@@ -65,5 +65,8 @@ Password tokens use scrypt (N=131072, r=8, p=1) with a fresh 16-byte salt and AE
 
 The Go implementation is in `go/` and supports the same key and password token
 formats. Tests include interoperability vectors in both directions. See
-[RELEASE.md](RELEASE.md) for publishing instructions. Replace the placeholder
-Go module path before publishing.
+[RELEASE.md](RELEASE.md) for publishing instructions.
+
+## Version 0.3 limits
+
+Messages are limited to 16 MiB and passwords to 1024 UTF-8 bytes. Decryption requires canonical URL-safe Base64. See [CHANGELOG.md](CHANGELOG.md) for compatibility details.

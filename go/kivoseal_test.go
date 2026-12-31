@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"os"
+	"strings"
 	"testing"
 )
 
@@ -47,7 +48,7 @@ func TestPassword(t *testing.T) {
 }
 
 func TestPythonVectors(t *testing.T) {
-	raw, err := os.ReadFile("../tests/vectors.json")
+	raw, err := os.ReadFile("testdata/vectors.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -72,5 +73,44 @@ func TestPythonVectors(t *testing.T) {
 	data, err = DecryptWithPassword(v.PasswordToken, v.Password)
 	if err != nil || string(data) != v.Plaintext {
 		t.Fatalf("password vector: %v", err)
+	}
+}
+
+func TestSecurityLimits(t *testing.T) {
+	key, err := GenerateKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	oversize := make([]byte, MaxPlaintextBytes+1)
+	if _, err := Encrypt(oversize, key); err != ErrDataTooLarge {
+		t.Fatalf("oversize encryption: %v", err)
+	}
+	if _, err := EncryptWithPassword(oversize, "passphrase"); err != ErrDataTooLarge {
+		t.Fatalf("oversize password encryption: %v", err)
+	}
+	if _, err := EncryptWithPassword([]byte("x"), strings.Repeat("é", MaxPasswordBytes/2+1)); err != ErrInvalidPassword {
+		t.Fatalf("oversize password: %v", err)
+	}
+	if _, err := DecryptWithPassword(strings.Repeat("A", maxTokenChars+1), "passphrase"); err != ErrInvalidToken {
+		t.Fatalf("oversize token: %v", err)
+	}
+}
+
+func TestCanonicalEncoding(t *testing.T) {
+	key, err := GenerateKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	token, err := Encrypt(nil, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	alphabet := "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
+	index := strings.IndexByte(alphabet, token[len(token)-2])
+	alternate := token[:len(token)-2] + string(alphabet[index^1]) + "="
+	for _, invalid := range []string{alternate, token + "\n", strings.TrimRight(token, "=")} {
+		if _, err := Decrypt(invalid, key); err == nil {
+			t.Fatal("noncanonical token accepted")
+		}
 	}
 }

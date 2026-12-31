@@ -7,8 +7,7 @@ contain public test-only keys and passwords.
 ## Before publishing
 
 1. Check whether the PyPI distribution name `kivoseal` is available. If it is unavailable, choose a distinct distribution name. The import name can remain `kivoseal`.
-2. Replace `github.com/MohanDholu/kivoseal/go` in `go/go.mod` with the actual public
-   repository path plus `/go`. Update Go import paths in your examples.
+2. Confirm that `go/go.mod` points to `github.com/MohanDholu/kivoseal/go`.
 3. Review the license, dependencies, security documentation and version numbers.
    Arrange an independent security review before recommending production use.
 4. Add a .gitignore and never commit real keys, passwords or credentials.
@@ -52,9 +51,9 @@ Push the repository to its public Git host. From the repository root, after
 reviewing and committing the release:
 
 ```sh
-git tag v0.2.0
-git tag go/v0.2.0
-git push origin v0.2.0 go/v0.2.0
+git tag v0.3.0
+git tag go/v0.3.0
+git push origin v0.3.0 go/v0.3.0
 ```
 
 The root tag can identify the Python release. The Go module lives in `go/`,
@@ -63,8 +62,8 @@ Never move a published tag. From a separate directory, check the module using
 your actual repository path:
 
 ```sh
-go list -m github.com/MohanDholu/kivoseal/go@v0.2.0
-go get github.com/MohanDholu/kivoseal/go@v0.2.0
+go list -m github.com/MohanDholu/kivoseal/go@v0.3.0
+go get github.com/MohanDholu/kivoseal/go@v0.3.0
 ```
 
 Run `go get` inside a separate Go module. Go tools can fetch the tagged module
@@ -83,6 +82,6 @@ if err != nil { return err }
 _ = data
 ```
 
-Import `github.com/MohanDholu/kivoseal/go` using your real module path. The snippet
+Import `github.com/MohanDholu/kivoseal/go`. The snippet
 belongs inside a function returning an error. Password APIs are
 `EncryptWithPassword` and `DecryptWithPassword`.

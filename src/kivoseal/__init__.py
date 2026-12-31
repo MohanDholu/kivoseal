@@ -8,6 +8,10 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 _VERSION = b"SBX1"
 _NONCE_SIZE = 12
+MAX_PLAINTEXT_BYTES = 16 * 1024 * 1024
+MAX_PASSWORD_BYTES = 1024
+# Largest supported header, nonce and authentication tag together.
+_MAX_TOKEN_CHARS = ((MAX_PLAINTEXT_BYTES + 48 + 2) // 3) * 4
 
 
 class DecryptionError(ValueError):
@@ -25,11 +29,30 @@ def _cipher(key: bytes) -> AESGCM:
     return AESGCM(key)
 
 
+def _check_data(data: bytes) -> None:
+    if not isinstance(data, bytes):
+        raise TypeError("data must be bytes")
+    if len(data) > MAX_PLAINTEXT_BYTES:
+        raise ValueError("data exceeds the 16 MiB limit")
+
+
+def _decode_token(token: str) -> bytes:
+    if not isinstance(token, str) or len(token) > _MAX_TOKEN_CHARS:
+        raise DecryptionError("Invalid encrypted token")
+    try:
+        raw = base64.b64decode(token.encode("ascii"), altchars=b"-_", validate=True)
+    except (UnicodeError, binascii.Error, ValueError) as exc:
+        raise DecryptionError("Invalid encrypted token") from exc
+    # Require the same URL-safe encoding that encrypt() produces.
+    if base64.urlsafe_b64encode(raw).decode("ascii") != token:
+        raise DecryptionError("Invalid encrypted token")
+    return raw
+
+
 def encrypt(data: bytes, key: bytes) -> str:
     """Encrypt bytes and return a URL-safe base64 token."""
     cipher = _cipher(key)
-    if not isinstance(data, bytes):
-        raise TypeError("data must be bytes")
+    _check_data(data)
     nonce = os.urandom(_NONCE_SIZE)
     ciphertext = cipher.encrypt(nonce, data, _VERSION)
     return base64.urlsafe_b64encode(_VERSION + nonce + ciphertext).decode("ascii")
@@ -38,11 +61,8 @@ def encrypt(data: bytes, key: bytes) -> str:
 def decrypt(token: str, key: bytes) -> bytes:
     """Authenticate and decrypt a token. Raises DecryptionError on failure."""
     cipher = _cipher(key)
-    try:
-        raw = base64.b64decode(token.encode("ascii"), altchars=b"-_", validate=True)
-    except (AttributeError, UnicodeError, binascii.Error, ValueError) as exc:
-        raise DecryptionError("Invalid encrypted token") from exc
-    if len(raw) < len(_VERSION) + _NONCE_SIZE + 16 or not raw.startswith(_VERSION):
+    raw = _decode_token(token)
+    if not len(_VERSION) + _NONCE_SIZE + 16 <= len(raw) <= len(_VERSION) + _NONCE_SIZE + 16 + MAX_PLAINTEXT_BYTES or not raw.startswith(_VERSION):
         raise DecryptionError("Invalid encrypted token")
     nonce = raw[4:4 + _NONCE_SIZE]
     ciphertext = raw[4 + _NONCE_SIZE:]
@@ -70,15 +90,17 @@ def _password_key(password: str, salt: bytes) -> bytes:
 
     if not isinstance(password, str) or not password:
         raise ValueError("password must be a nonempty string")
-    return Scrypt(salt=salt, length=32, n=2**17, r=8, p=1).derive(
-        password.encode("utf-8")
-    )
+    if len(password) > MAX_PASSWORD_BYTES:
+        raise ValueError("password exceeds the 1024 byte limit")
+    encoded = password.encode("utf-8")
+    if len(encoded) > MAX_PASSWORD_BYTES:
+        raise ValueError("password exceeds the 1024 byte limit")
+    return Scrypt(salt=salt, length=32, n=2**17, r=8, p=1).derive(encoded)
 
 
 def encrypt_with_password(data: bytes, password: str) -> str:
     """Encrypt bytes using a password-derived key and a fresh random salt."""
-    if not isinstance(data, bytes):
-        raise TypeError("data must be bytes")
+    _check_data(data)
     salt = os.urandom(_SALT_SIZE)
     nonce = os.urandom(_NONCE_SIZE)
     header = _PASSWORD_VERSION + salt
@@ -89,12 +111,10 @@ def encrypt_with_password(data: bytes, password: str) -> str:
 
 def decrypt_with_password(token: str, password: str) -> bytes:
     """Decrypt a password token. Wrong passwords and tampering raise DecryptionError."""
-    try:
-        raw = base64.b64decode(token.encode("ascii"), altchars=b"-_", validate=True)
-    except (AttributeError, UnicodeError, binascii.Error, ValueError) as exc:
-        raise DecryptionError("Invalid encrypted token") from exc
+    raw = _decode_token(token)
     header_size = len(_PASSWORD_VERSION) + _SALT_SIZE
-    if not raw.startswith(_PASSWORD_VERSION) or len(raw) < header_size + _NONCE_SIZE + 16:
+    if (not raw.startswith(_PASSWORD_VERSION)
+            or not header_size + _NONCE_SIZE + 16 <= len(raw) <= header_size + _NONCE_SIZE + 16 + MAX_PLAINTEXT_BYTES):
         raise DecryptionError("Invalid encrypted token")
     header = raw[:header_size]
     salt = header[len(_PASSWORD_VERSION):]

@@ -1,4 +1,4 @@
-// Package kivoseal implements the KivoSeal v0.2 token formats.
+// Package kivoseal implements the KivoSeal token formats.
 package kivoseal
 
 import (
@@ -7,14 +7,24 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"errors"
+	"strings"
 	"unicode/utf8"
 
 	"golang.org/x/crypto/scrypt"
 )
 
+// MaxPlaintextBytes is the maximum message size accepted by this package.
+const MaxPlaintextBytes = 16 * 1024 * 1024
+
+// MaxPasswordBytes limits password size in UTF-8 bytes.
+const MaxPasswordBytes = 1024
+
+const maxTokenChars = ((MaxPlaintextBytes + 48 + 2) / 3) * 4
+
+var ErrDataTooLarge = errors.New("data exceeds the 16 MiB limit")
 var ErrInvalidToken = errors.New("invalid encrypted token")
 var ErrInvalidKey = errors.New("key must be 32 bytes")
-var ErrInvalidPassword = errors.New("password must be nonempty UTF-8")
+var ErrInvalidPassword = errors.New("password must be nonempty UTF-8 and at most 1024 bytes")
 
 func GenerateKey() ([]byte, error) {
 	key := make([]byte, 32)
@@ -34,6 +44,9 @@ func makeGCM(key []byte) (cipher.AEAD, error) {
 }
 
 func seal(data, key, header []byte) (string, error) {
+	if len(data) > MaxPlaintextBytes {
+		return "", ErrDataTooLarge
+	}
 	gcm, err := makeGCM(key)
 	if err != nil {
 		return "", err
@@ -52,7 +65,8 @@ func open(raw, key []byte, headerSize int) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	if len(raw) < headerSize+gcm.NonceSize()+gcm.Overhead() {
+	minSize := headerSize + gcm.NonceSize() + gcm.Overhead()
+	if len(raw) < minSize || len(raw) > minSize+MaxPlaintextBytes {
 		return nil, ErrInvalidToken
 	}
 	nonce := raw[headerSize : headerSize+gcm.NonceSize()]
@@ -64,8 +78,12 @@ func open(raw, key []byte, headerSize int) ([]byte, error) {
 }
 
 func decode(token, version string) ([]byte, error) {
+	if len(token) > maxTokenChars || strings.ContainsAny(token, "\r\n") {
+		return nil, ErrInvalidToken
+	}
 	raw, err := base64.URLEncoding.Strict().DecodeString(token)
-	if err != nil || len(raw) < len(version) || string(raw[:len(version)]) != version {
+	if err != nil || len(raw) < len(version) || string(raw[:len(version)]) != version ||
+		base64.URLEncoding.EncodeToString(raw) != token {
 		return nil, ErrInvalidToken
 	}
 	return raw, nil
@@ -86,7 +104,7 @@ func Decrypt(token string, key []byte) ([]byte, error) {
 }
 
 func passwordKey(password string, salt []byte) ([]byte, error) {
-	if password == "" || !utf8.ValidString(password) {
+	if password == "" || len(password) > MaxPasswordBytes || !utf8.ValidString(password) {
 		return nil, ErrInvalidPassword
 	}
 	return scrypt.Key([]byte(password), salt, 1<<17, 8, 1, 32)
@@ -94,6 +112,9 @@ func passwordKey(password string, salt []byte) ([]byte, error) {
 
 // EncryptWithPassword uses scrypt and AES-256-GCM.
 func EncryptWithPassword(data []byte, password string) (string, error) {
+	if len(data) > MaxPlaintextBytes {
+		return "", ErrDataTooLarge
+	}
 	salt := make([]byte, 16)
 	if _, err := rand.Read(salt); err != nil {
 		return "", err
