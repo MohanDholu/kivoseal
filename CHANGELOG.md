@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.1
+
+- Add the README as the PyPI project description and improve the package summary.
+
 ## 0.3.0
 
 ### Security changes

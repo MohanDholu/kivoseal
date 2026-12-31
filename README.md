@@ -1,15 +1,13 @@
 # KivoSeal
 
-A small Python library for authenticated encryption with AES-256-GCM, implemented by the cryptography package.
+KivoSeal is an open-source Python and Go library for encrypting and decrypting text and binary data. It uses AES-256-GCM to authenticate encrypted data and scrypt for password-based encryption.
 
 ## Install
 
-From this directory, create a virtual environment and install:
+Install the Python package from PyPI.
 
 ```sh
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -e .
+python -m pip install kivoseal
 ```
 
 ## Use
@@ -39,7 +37,7 @@ The token contains a version marker, random 12-byte nonce and authenticated ciph
 
 Keep the 32-byte key secret in a managed key store. Retain it securely if you need to decrypt later. Never publish keys or log them. Losing the key prevents recovery. Random nonces are appropriate for bounded usage. High-volume deployments need a nonce and key-rotation strategy with usage limits. This example handles data in memory and does not implement streaming or key exchange.
 
-This library has not received an independent security audit. See [SECURITY.md](SECURITY.md) for deployment guidance and the scope of the review.
+This library has not received an independent security audit. See [SECURITY.md](https://github.com/MohanDholu/kivoseal/blob/main/SECURITY.md) for deployment guidance and the scope of the review.
 
 ## Password protection
 
@@ -63,10 +61,21 @@ Password tokens use scrypt (N=131072, r=8, p=1) with a fresh 16-byte salt and AE
 
 ## Python and Go releases
 
-The Go implementation is in `go/` and supports the same key and password token
+The Go implementation is available with `go get github.com/MohanDholu/kivoseal/go@v0.3.0` and supports the same key and password token
 formats. Tests include interoperability vectors in both directions. See
-[RELEASE.md](RELEASE.md) for publishing instructions.
+[RELEASE.md](https://github.com/MohanDholu/kivoseal/blob/main/RELEASE.md) for publishing instructions.
 
 ## Version 0.3 limits
 
-Messages are limited to 16 MiB and passwords to 1024 UTF-8 bytes. Decryption requires canonical URL-safe Base64. See [CHANGELOG.md](CHANGELOG.md) for compatibility details.
+Messages are limited to 16 MiB and passwords to 1024 UTF-8 bytes. Decryption requires canonical URL-safe Base64. See [CHANGELOG.md](https://github.com/MohanDholu/kivoseal/blob/main/CHANGELOG.md) for compatibility details.
+
+## Development
+
+From a source checkout, create a virtual environment and run the tests.
+
+```sh
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -e .
+python -m unittest discover -s tests -v
+```

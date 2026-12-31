@@ -4,8 +4,9 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "kivoseal"
-version = "0.3.0"
-description = "A small authenticated encryption wrapper"
+version = "0.3.1"
+description = "Authenticated encryption and decryption for Python using AES-256-GCM and scrypt"
+readme = "README.md"
 requires-python = ">=3.10"
 dependencies = ["cryptography>=41"]
 
