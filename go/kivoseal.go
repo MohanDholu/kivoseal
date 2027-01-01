@@ -1,4 +1,4 @@
-// Package kivoseal implements the KivoSeal token formats.
+// Package kivoseal provides authenticated encryption, key rotation, and streaming file encryption.
 package kivoseal
 
 import (

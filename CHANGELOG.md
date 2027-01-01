@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.0
+
+- Add streaming file encryption and decryption in Python and Go using the shared KSF1 format.
+- Authenticate each frame and require an authenticated end frame.
+- Prevent overwriting existing destinations and publish output only after success.
+- Add cross-language format vectors, corruption tests and file handling guidance.
+
 ## 0.4.0
 
 - Add Python `rotate_key` and Go `RotateKey` for authenticated key rotation.

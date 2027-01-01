@@ -1,6 +1,6 @@
 # KivoSeal
 
-KivoSeal is an open-source Python and Go library for encrypting and decrypting text and binary data. It uses AES-256-GCM to authenticate encrypted data and scrypt for password-based encryption.
+KivoSeal is an open-source Python and Go library for encrypting and decrypting text and binary data. It uses AES-256-GCM to authenticate encrypted data and scrypt for password-based encryption. Version 0.5 adds streaming file encryption.
 
 ## Install
 
@@ -8,6 +8,12 @@ Install the Python package from PyPI.
 
 ```sh
 python -m pip install kivoseal
+```
+
+For Go, run the following inside your module.
+
+```sh
+go get github.com/MohanDholu/kivoseal/go@v0.5.0
 ```
 
 ## Use
@@ -35,7 +41,7 @@ Tests cover round trips, different ciphertexts for repeated messages, wrong keys
 
 The token contains a version marker, random 12-byte nonce and authenticated ciphertext. The version marker is authenticated as associated data. Tokens are encoded with URL-safe base64, which provides no secrecy by itself.
 
-Keep the 32-byte key secret in a managed key store. Retain it securely if you need to decrypt later. Never publish keys or log them. Losing the key prevents recovery. Random nonces are appropriate for bounded usage. High-volume deployments need a nonce and key-rotation strategy with usage limits. This example handles data in memory and does not implement streaming or key exchange.
+Keep the 32-byte key secret in a managed key store. Retain it securely if you need to decrypt later. Never publish keys or log them. Losing the key prevents recovery. Random nonces are appropriate for bounded usage. High-volume deployments need a nonce and key-rotation strategy with usage limits. The token APIs handle data in memory. Use the file APIs below for streaming. Key exchange is not included.
 
 This library has not received an independent security audit. See [SECURITY.md](https://github.com/MohanDholu/kivoseal/blob/main/SECURITY.md) for deployment guidance and the scope of the review.
 
@@ -61,7 +67,7 @@ Password tokens use scrypt (N=131072, r=8, p=1) with a fresh 16-byte salt and AE
 
 ## Python and Go releases
 
-The Go implementation is available with `go get github.com/MohanDholu/kivoseal/go@v0.4.0` and supports the same key and password token
+The Go implementation is available with `go get github.com/MohanDholu/kivoseal/go@v0.5.0` and supports the same key and password token
 formats. Tests include interoperability vectors in both directions. See
 [RELEASE.md](https://github.com/MohanDholu/kivoseal/blob/main/RELEASE.md) for publishing instructions.
 
@@ -116,3 +122,53 @@ source .venv/bin/activate
 python -m pip install -e .
 python -m unittest discover -s tests -v
 ```
+
+## File encryption
+
+File operations process data in chunks and support files up to 64 GiB.
+Python and Go share the KSF1 format. The destination must be a new path on a
+filesystem that supports hard links.
+
+### Python
+
+```python
+from kivoseal import generate_key, encrypt_file, decrypt_file
+
+# For a real application, store the key securely for later decryption.
+key = generate_key()
+encrypt_file("input.txt", "input.ksf", key)
+decrypt_file("input.ksf", "restored.txt", key)
+```
+
+### Go
+
+```go
+package main
+
+import (
+    "log"
+
+    kivoseal "github.com/MohanDholu/kivoseal/go"
+)
+
+func main() {
+    // Store the key securely in a real application.
+    key, err := kivoseal.GenerateKey()
+    if err != nil {
+        log.Fatal(err)
+    }
+    if err := kivoseal.EncryptFile("input.txt", "input.ksf", key); err != nil {
+        log.Fatal(err)
+    }
+    if err := kivoseal.DecryptFile("input.ksf", "restored.txt", key); err != nil {
+        log.Fatal(err)
+    }
+}
+```
+
+Decryption publishes the output only after the entire file authenticates.
+A crash can leave a temporary file, including plaintext during decryption.
+Protect the destination directory. File names and sizes are visible, and file
+permissions and timestamps are not preserved. See
+[FILE-FORMAT.md](https://github.com/MohanDholu/kivoseal/blob/main/FILE-FORMAT.md)
+for the format, limits and security considerations.

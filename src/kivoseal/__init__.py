@@ -139,3 +139,7 @@ def decrypt_with_password(token: str, password: str) -> bytes:
         return AESGCM(key).decrypt(nonce, ciphertext, header)
     except InvalidTag as exc:
         raise DecryptionError("Invalid encrypted token") from exc
+
+
+# File operations use a separate streaming format.
+from .files import decrypt_file, encrypt_file

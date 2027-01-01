@@ -35,3 +35,14 @@ writes to prevent a token from being paired with the wrong key identifier.
 
 The Go helper clears its plaintext buffer after use on a best effort basis.
 Python bytes cannot be reliably wiped. Rotation cannot undo past exposure.
+
+## File encryption
+
+The KSF1 format authenticates the header, frame index and frame length, and
+requires a final authenticated frame. It derives a separate file key using a
+random salt. The format has not received an independent cryptographic audit.
+See FILE-FORMAT.md for the format and its limits.
+
+Decryption may write plaintext to a private temporary file before the final
+frame is verified. A process crash can leave that file behind. Use a protected
+destination directory and manage abandoned temporary files.
