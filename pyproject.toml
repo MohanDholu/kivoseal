@@ -4,11 +4,16 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "kivoseal"
-version = "1.5.0"
+version = "1.6.0"
 description = "Authenticated encryption, key rotation and streaming file encryption with AES-256-GCM"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = ["cryptography>=51.0.1"]
+
+[project.optional-dependencies]
+aws = ["boto3"]
+google = ["google-cloud-kms", "google-crc32c"]
+azure = ["azure-keyvault-keys", "azure-identity"]
 
 [project.scripts]
 kivoseal = "kivoseal.cli:main"

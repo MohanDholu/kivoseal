@@ -13,7 +13,7 @@ python -m pip install kivoseal
 Python 3.10 or newer and Go 1.26 or newer are required. Keep the Go toolchain updated with security patches. For Go, run the following inside your module.
 
 ```sh
-go get github.com/MohanDholu/kivoseal/go@v1.5.0
+go get github.com/MohanDholu/kivoseal/go@v1.6.0
 ```
 
 ## Use
@@ -67,7 +67,7 @@ Password tokens use scrypt (N=131072, r=8, p=1) with a fresh 16-byte salt and AE
 
 ## Python and Go releases
 
-The Go implementation is available with `go get github.com/MohanDholu/kivoseal/go@v1.5.0` and supports the same key and password token
+The Go implementation is available with `go get github.com/MohanDholu/kivoseal/go@v1.6.0` and supports the same key and password token
 formats. Tests include interoperability vectors in both directions. See
 [RELEASE.md](https://github.com/MohanDholu/kivoseal/blob/main/RELEASE.md) for publishing instructions.
 
@@ -274,7 +274,7 @@ The prefix counts toward the 64 KiB AAD limit. Existing formats remain usable.
 ## Command line (1.4.0)
 
 Install the Python package or install the Go command with
-`go install github.com/MohanDholu/kivoseal/go/cmd/kivoseal@v1.5.0`.
+`go install github.com/MohanDholu/kivoseal/go/cmd/kivoseal@v1.6.0`.
 
 ```sh
 kivoseal keygen secret.key
@@ -292,3 +292,48 @@ the key can decrypt the files. File names and sizes remain visible.
 Python and Go reuse buffers during file processing to reduce allocations.
 See [benchmarks/README.md](benchmarks/README.md) for reproducible commands,
 measurement limitations and sample results. KSF1 remains unchanged.
+
+## Cloud key management (1.6.0)
+
+Use a cloud wrapper with the envelope API. Configure credentials through the
+provider's SDK and grant only the required key permissions. Keep the key
+resource identifier alongside the envelope in trusted application state.
+Rewrap before retiring a key.
+
+```python
+# pip install 'kivoseal[aws]'
+import boto3
+from kivoseal import encrypt_envelope, decrypt_envelope
+from kivoseal.kms import AWSKMSWrapper
+
+wrapper = AWSKMSWrapper(boto3.client("kms"), key_id="arn:aws:kms:REGION:ACCOUNT:key/KEY")
+token = encrypt_envelope(b"hello", wrapper, b"record:7")
+plaintext = decrypt_envelope(token, wrapper, b"record:7")
+```
+
+Python also provides `GoogleKMSWrapper` with a Cloud KMS client and CryptoKey
+resource name, and `AzureKeyVaultWrapper` with a `CryptographyClient` for a
+versioned RSA key. Install `kivoseal[google]` or `kivoseal[azure]`.
+
+Go cloud adapters are a separate module.
+
+```sh
+go get github.com/MohanDholu/kivoseal/go/kms@v1.6.0
+```
+
+```go
+// client is an AWS SDK for Go v2 KMS client.
+wrapper := &kms.AWS{Context: ctx, Client: client, KeyID: keyARN}
+token, err := kivoseal.EncryptEnvelope(data, wrapper, []byte("record:7"))
+```
+
+Import `github.com/MohanDholu/kivoseal/go/kms` as `kms`. The `Google` and
+`Azure` wrappers accept the respective SDK clients. Pass a cancellable context
+and configure an appropriate deadline. Azure requires a key name and version.
+
+AWS uses a symmetric key and a SHA-256 digest of the context in the encryption
+context. Google uses additional authenticated data and CRC32C integrity checks.
+Azure uses RSA-OAEP-256 with the context digest inside the encrypted block.
+Pin the key ARN or version where applicable. Context is not secret. Cloud
+operations incur provider costs and require network access. Adapter tests use
+simulated clients. Verify against your own cloud keys and policies before use.

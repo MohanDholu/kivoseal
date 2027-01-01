@@ -21,7 +21,9 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: '1.26.12'
-          cache-dependency-path: go/go.sum
+          cache-dependency-path: |
+            go/go.sum
+            go/kms/go.sum
       - name: Verify Go release
         working-directory: go
         run: |
@@ -29,6 +31,7 @@ jobs:
           go vet ./...
           go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
           "$(go env GOPATH)/bin/govulncheck" -test ./...
+          (cd kms && go test -race ./... && go vet ./... && "$(go env GOPATH)/bin/govulncheck" -test ./...)
       - name: Check release version
         run: |
           python - <<'PY'
