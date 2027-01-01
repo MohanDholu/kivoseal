@@ -13,7 +13,7 @@ python -m pip install kivoseal
 Python 3.10 or newer and Go 1.26 or newer are required. Keep the Go toolchain updated with security patches. For Go, run the following inside your module.
 
 ```sh
-go get github.com/MohanDholu/kivoseal/go@v1.0.0
+go get github.com/MohanDholu/kivoseal/go@v1.1.0
 ```
 
 ## Use
@@ -67,7 +67,7 @@ Password tokens use scrypt (N=131072, r=8, p=1) with a fresh 16-byte salt and AE
 
 ## Python and Go releases
 
-The Go implementation is available with `go get github.com/MohanDholu/kivoseal/go@v1.0.0` and supports the same key and password token
+The Go implementation is available with `go get github.com/MohanDholu/kivoseal/go@v1.1.0` and supports the same key and password token
 formats. Tests include interoperability vectors in both directions. See
 [RELEASE.md](https://github.com/MohanDholu/kivoseal/blob/main/RELEASE.md) for publishing instructions.
 
@@ -178,3 +178,33 @@ for the format, limits and security considerations.
 The internal review and scanner results are documented in
 [SECURITY-REVIEW-1.0.0.md](https://github.com/MohanDholu/kivoseal/blob/main/SECURITY-REVIEW-1.0.0.md).
 An independent cryptographic audit remains outstanding.
+
+## Associated data (1.1.0)
+
+Bind a token to context such as a tenant and record ID. Supply the exact same
+bytes when decrypting. Context is authenticated and is not stored in the token.
+
+```python
+from kivoseal import generate_key, encrypt_with_aad, decrypt_with_aad
+key = generate_key()
+context = b"tenant:42/record:7"
+token = encrypt_with_aad(b"hello", key, context)
+assert decrypt_with_aad(token, key, context) == b"hello"
+```
+
+```go
+token, err := kivoseal.EncryptWithAAD([]byte("hello"), key, []byte("tenant:42/record:7"))
+if err != nil { return err }
+data, err := kivoseal.DecryptWithAAD(token, key, []byte("tenant:42/record:7"))
+```
+
+Use `rotate_key_with_aad` or `RotateKeyWithAAD` to rotate these tokens.
+AAD is limited to 64 KiB. Use an unambiguous encoding for multiple fields and
+obtain the expected context from trusted application state. SBX2 tokens require
+the AAD APIs, including when context is empty. Existing SBX1, SBP1 and KSF1
+formats remain unchanged. Password and file APIs do not accept external AAD.
+
+SBX2 contains the four ASCII bytes `SBX2`, a 12-byte nonce and AES-GCM
+ciphertext with its 16-byte tag, encoded as padded URL-safe Base64. The GCM
+associated data is `SBX2` followed by the four-byte big-endian context length
+and the context bytes.

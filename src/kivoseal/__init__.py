@@ -148,3 +148,49 @@ def decrypt_with_password(token: str, password: str) -> bytes:
 
 # File operations use a separate streaming format.
 from .files import decrypt_file, encrypt_file
+
+
+# SBX2 authenticates caller-supplied context without storing it in the token.
+MAX_AAD_BYTES = 64 * 1024
+_AAD_VERSION = b"SBX2"
+
+
+def _aad_header(associated_data: bytes) -> bytes:
+    if not isinstance(associated_data, bytes):
+        raise TypeError("associated data must be bytes")
+    if len(associated_data) > MAX_AAD_BYTES:
+        raise ValueError("associated data exceeds the 64 KiB limit")
+    return _AAD_VERSION + len(associated_data).to_bytes(4, "big") + associated_data
+
+
+def encrypt_with_aad(data: bytes, key: bytes, associated_data: bytes) -> str:
+    """Encrypt bytes, authenticating external context supplied again at decryption."""
+    cipher = _cipher(key)
+    _check_data(data)
+    header = _aad_header(associated_data)
+    nonce = os.urandom(_NONCE_SIZE)
+    ciphertext = cipher.encrypt(nonce, data, header)
+    return base64.urlsafe_b64encode(_AAD_VERSION + nonce + ciphertext).decode("ascii")
+
+
+def decrypt_with_aad(token: str, key: bytes, associated_data: bytes) -> bytes:
+    """Authenticate an SBX2 token using the exact original context."""
+    cipher = _cipher(key)
+    header = _aad_header(associated_data)
+    raw = _decode_token(token)
+    if not (raw.startswith(_AAD_VERSION)
+            and 4 + _NONCE_SIZE + 16 <= len(raw) <= 4 + _NONCE_SIZE + 16 + MAX_PLAINTEXT_BYTES):
+        raise DecryptionError("Invalid encrypted token")
+    try:
+        return cipher.decrypt(raw[4:4 + _NONCE_SIZE], raw[4 + _NONCE_SIZE:], header)
+    except InvalidTag as exc:
+        raise DecryptionError("Invalid encrypted token") from exc
+
+
+def rotate_key_with_aad(token: str, old_key: bytes, new_key: bytes, associated_data: bytes) -> str:
+    """Rotate an SBX2 token while preserving its external context."""
+    _cipher(old_key)
+    _cipher(new_key)
+    if hmac.compare_digest(old_key, new_key):
+        raise ValueError("new key must differ from old key")
+    return encrypt_with_aad(decrypt_with_aad(token, old_key, associated_data), new_key, associated_data)

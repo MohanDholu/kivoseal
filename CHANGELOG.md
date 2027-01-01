@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.0
+
+- Add external associated data for key-based tokens in Python and Go.
+- Add authenticated rotation for SBX2 tokens and interoperability tests.
+- Preserve existing token and file formats.
+
 ## 1.0.0
 
 - Declare the Python and Go APIs stable for the 1.x series.
