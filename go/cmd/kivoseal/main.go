@@ -9,6 +9,7 @@ import (
 	"os"
 
 	"github.com/MohanDholu/kivoseal/go"
+	"golang.org/x/term"
 )
 
 func readKey(path string) ([]byte, error) {
@@ -19,6 +20,7 @@ func readKey(path string) ([]byte, error) {
 	if !info.Mode().IsRegular() {
 		return nil, errors.New("key file must be a regular file")
 	}
+	initial := info
 	f, err := os.Open(path)
 	if err != nil {
 		return nil, err
@@ -28,26 +30,72 @@ func readKey(path string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	if !info.Mode().IsRegular() {
-		return nil, errors.New("key file must be a regular file")
+	if !info.Mode().IsRegular() || !os.SameFile(initial, info) {
+		return nil, errors.New("key file changed while opening")
 	}
-	key, err := io.ReadAll(io.LimitReader(f, 33))
+	if !privatePermissions(info) {
+		return nil, errors.New("key file must be accessible only to its owner")
+	}
+	key, err := io.ReadAll(io.LimitReader(f, 118))
 	if err != nil {
 		return nil, err
 	}
-	if len(key) != 32 {
-		clear(key)
-		return nil, errors.New("key file must contain exactly 32 bytes")
+	if len(key) == 32 {
+		return key, nil
 	}
-	return key, nil
+	defer clear(key)
+	if len(key) == 117 && string(key[:5]) == "KVP1\n" {
+		password, err := prompt(false)
+		if err != nil {
+			return nil, err
+		}
+		return kivoseal.UnprotectKey(key, password)
+	}
+	return nil, errors.New("invalid key file")
 }
 
-func createKey(path string) error {
+func prompt(confirm bool) (string, error) {
+	if !term.IsTerminal(int(os.Stdin.Fd())) {
+		return "", errors.New("a secure terminal is required")
+	}
+	fmt.Fprint(os.Stderr, "Passphrase: ")
+	first, err := term.ReadPassword(int(os.Stdin.Fd()))
+	fmt.Fprintln(os.Stderr)
+	if err != nil {
+		return "", err
+	}
+	defer clear(first)
+	if confirm {
+		fmt.Fprint(os.Stderr, "Confirm passphrase: ")
+		second, err := term.ReadPassword(int(os.Stdin.Fd()))
+		fmt.Fprintln(os.Stderr)
+		if err != nil {
+			return "", err
+		}
+		defer clear(second)
+		if string(first) != string(second) {
+			return "", errors.New("passphrases do not match")
+		}
+	}
+	return string(first), nil
+}
+
+func createKey(path string, protected bool) error {
 	key, err := kivoseal.GenerateKey()
 	if err != nil {
 		return err
 	}
 	defer clear(key)
+	if protected {
+		password, err := prompt(true)
+		if err != nil {
+			return err
+		}
+		key, err = kivoseal.ProtectKey(key, password)
+		if err != nil {
+			return err
+		}
+	}
 	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
 	if err != nil {
 		return err
@@ -78,10 +126,15 @@ func run(args []string) error {
 	}
 	switch args[0] {
 	case "keygen":
-		if len(args) != 2 {
-			return errors.New("usage: kivoseal keygen KEYFILE")
+		flags := flag.NewFlagSet("keygen", flag.ContinueOnError)
+		protected := flags.Bool("passphrase", false, "protect the key with a passphrase")
+		if err := flags.Parse(args[1:]); err != nil {
+			return err
 		}
-		return createKey(args[1])
+		if flags.NArg() != 1 {
+			return errors.New("usage: kivoseal keygen [--passphrase] KEYFILE")
+		}
+		return createKey(flags.Arg(0), *protected)
 	case "encrypt", "decrypt":
 		flags := flag.NewFlagSet(args[0], flag.ContinueOnError)
 		keyFile := flags.String("key-file", "", "raw 32-byte key file")

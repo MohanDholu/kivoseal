@@ -13,7 +13,7 @@ python -m pip install kivoseal
 Python 3.10 or newer and Go 1.26 or newer are required. Keep the Go toolchain updated with security patches. For Go, run the following inside your module.
 
 ```sh
-go get github.com/MohanDholu/kivoseal/go@v1.6.1
+go get github.com/MohanDholu/kivoseal/go@v1.7.0
 ```
 
 ## Use
@@ -67,7 +67,7 @@ Password tokens use scrypt (N=131072, r=8, p=1) with a fresh 16-byte salt and AE
 
 ## Python and Go releases
 
-The Go implementation is available with `go get github.com/MohanDholu/kivoseal/go@v1.6.1` and supports the same key and password token
+The Go implementation is available with `go get github.com/MohanDholu/kivoseal/go@v1.7.0` and supports the same key and password token
 formats. Tests include interoperability vectors in both directions. See
 [RELEASE.md](https://github.com/MohanDholu/kivoseal/blob/main/RELEASE.md) for publishing instructions.
 
@@ -274,7 +274,7 @@ The prefix counts toward the 64 KiB AAD limit. Existing formats remain usable.
 ## Command line (1.4.0)
 
 Install the Python package or install the Go command with
-`go install github.com/MohanDholu/kivoseal/go/cmd/kivoseal@v1.6.1`.
+`go install github.com/MohanDholu/kivoseal/go/cmd/kivoseal@v1.7.0`.
 
 ```sh
 kivoseal keygen secret.key
@@ -318,7 +318,7 @@ versioned RSA key. Install `kivoseal[google]` or `kivoseal[azure]`.
 Go cloud adapters are a separate module.
 
 ```sh
-go get github.com/MohanDholu/kivoseal/go/kms@v1.6.1
+go get github.com/MohanDholu/kivoseal/go/kms@v1.7.0
 ```
 
 ```go
@@ -348,3 +348,24 @@ and release criteria are in [AUDIT-SCOPE.md](AUDIT-SCOPE.md).
 Malformed SBX2 payloads in KSE1 envelopes are rejected before a key wrapper
 is called. Well-formed but unauthenticated payloads can still cause a cloud
 request. Authenticate and rate-limit callers of decryption services.
+
+## Protected CLI keys (1.7.0)
+
+Create a passphrase-protected key file with either CLI.
+
+```sh
+kivoseal keygen --passphrase secret.kvp
+kivoseal encrypt --key-file secret.kvp input.txt output.ksf
+kivoseal decrypt --key-file secret.kvp output.ksf restored.txt
+```
+
+The CLI prompts on a secure terminal. Use a long, unique passphrase and keep
+a secure backup. Losing the passphrase or key file prevents recovery.
+Existing raw 32-byte key files remain supported. On Unix, key files must
+have no group or other permissions, for example `chmod 600 secret.kvp`.
+On Windows, protect the file with appropriate filesystem ACLs.
+
+KVP1 files contain the ASCII marker `KVP1` and a newline followed by an SBP1
+token containing the marker `KVP1` and the 32-byte key. Python provides
+`protect_key` and `unprotect_key`, and Go provides `ProtectKey` and
+`UnprotectKey`. New passphrases must contain 12–1024 UTF-8 bytes.
