@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.6.1
+
+- Validate envelope payloads before invoking a key wrapper in Python and Go.
+
 ## 1.6.0
 
 - Add optional AWS KMS, Google Cloud KMS and Azure Key Vault envelope wrappers for Python and Go.

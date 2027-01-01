@@ -13,7 +13,7 @@ python -m pip install kivoseal
 Python 3.10 or newer and Go 1.26 or newer are required. Keep the Go toolchain updated with security patches. For Go, run the following inside your module.
 
 ```sh
-go get github.com/MohanDholu/kivoseal/go@v1.6.0
+go get github.com/MohanDholu/kivoseal/go@v1.6.1
 ```
 
 ## Use
@@ -67,7 +67,7 @@ Password tokens use scrypt (N=131072, r=8, p=1) with a fresh 16-byte salt and AE
 
 ## Python and Go releases
 
-The Go implementation is available with `go get github.com/MohanDholu/kivoseal/go@v1.6.0` and supports the same key and password token
+The Go implementation is available with `go get github.com/MohanDholu/kivoseal/go@v1.6.1` and supports the same key and password token
 formats. Tests include interoperability vectors in both directions. See
 [RELEASE.md](https://github.com/MohanDholu/kivoseal/blob/main/RELEASE.md) for publishing instructions.
 
@@ -274,7 +274,7 @@ The prefix counts toward the 64 KiB AAD limit. Existing formats remain usable.
 ## Command line (1.4.0)
 
 Install the Python package or install the Go command with
-`go install github.com/MohanDholu/kivoseal/go/cmd/kivoseal@v1.6.0`.
+`go install github.com/MohanDholu/kivoseal/go/cmd/kivoseal@v1.6.1`.
 
 ```sh
 kivoseal keygen secret.key
@@ -318,7 +318,7 @@ versioned RSA key. Install `kivoseal[google]` or `kivoseal[azure]`.
 Go cloud adapters are a separate module.
 
 ```sh
-go get github.com/MohanDholu/kivoseal/go/kms@v1.6.0
+go get github.com/MohanDholu/kivoseal/go/kms@v1.6.1
 ```
 
 ```go
@@ -342,3 +342,9 @@ simulated clients. Verify against your own cloud keys and policies before use.
 
 An independent cryptographic audit remains outstanding. The proposed scope
 and release criteria are in [AUDIT-SCOPE.md](AUDIT-SCOPE.md).
+
+## Envelope request validation (1.6.1)
+
+Malformed SBX2 payloads in KSE1 envelopes are rejected before a key wrapper
+is called. Well-formed but unauthenticated payloads can still cause a cloud
+request. Authenticate and rate-limit callers of decryption services.

@@ -1,8 +1,8 @@
 # Internal review evidence for the 2.0.0 milestone
 
 This is preparatory evidence. An independent cryptographic audit has not been
-performed. The released baseline is v1.6.0. The review branch contains a
-proposed hardening change and has not been released.
+performed. The released baseline is v1.6.0. The 1.6.1 candidate contains a
+proposed hardening change.
 
 ## Finding and candidate mitigation
 
