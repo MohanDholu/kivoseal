@@ -337,3 +337,8 @@ Azure uses RSA-OAEP-256 with the context digest inside the encrypted block.
 Pin the key ARN or version where applicable. Context is not secret. Cloud
 operations incur provider costs and require network access. Adapter tests use
 simulated clients. Verify against your own cloud keys and policies before use.
+
+## Independent audit milestone
+
+An independent cryptographic audit remains outstanding. The proposed scope
+and release criteria are in [AUDIT-SCOPE.md](AUDIT-SCOPE.md).
