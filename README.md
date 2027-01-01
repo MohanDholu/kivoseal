@@ -65,20 +65,12 @@ The Go implementation is available with `go get github.com/MohanDholu/kivoseal/g
 formats. Tests include interoperability vectors in both directions. See
 [RELEASE.md](https://github.com/MohanDholu/kivoseal/blob/main/RELEASE.md) for publishing instructions.
 
-## Version 0.3 limits
+## Input limits
 
-Messages are limited to 16 MiB and passwords to 1024 UTF-8 bytes. Decryption requires canonical URL-safe Base64. See [CHANGELOG.md](https://github.com/MohanDholu/kivoseal/blob/main/CHANGELOG.md) for compatibility details.
-
-## Development
-
-From a source checkout, create a virtual environment and run the tests.
-
-```sh
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -e .
-python -m unittest discover -s tests -v
-```
+KivoSeal 0.3 and later limit messages to 16 MiB and passwords to 1024 UTF-8
+bytes. Decryption requires canonical URL-safe Base64. See
+[CHANGELOG.md](https://github.com/MohanDholu/kivoseal/blob/main/CHANGELOG.md)
+for compatibility details.
 
 ## Key rotation
 
@@ -91,6 +83,7 @@ from kivoseal import generate_key, encrypt, decrypt, rotate_key
 # Example keys. In an application, retrieve them from your key store.
 old_key = generate_key()
 new_key = generate_key()
+
 token = encrypt(b"Hello", old_key)
 rotated = rotate_key(token, old_key, new_key)
 assert decrypt(rotated, new_key) == b"Hello"
@@ -98,11 +91,28 @@ assert decrypt(rotated, new_key) == b"Hello"
 
 Go provides `RotateKey(token, oldKey, newKey)`, which returns a token and an
 error. Both functions authenticate the old token and generate a fresh nonce.
-They reject identical keys and leave stored data unchanged if rotation fails.
+They reject identical keys. If rotation fails, the caller receives an error
+and no replacement token. The functions do not write to storage.
+
 Password tokens use a separate format and are not accepted by these functions.
 
-For stored records, keep a key identifier alongside each token. Store the new
-key securely, rotate each record, then update its token and key identifier
-together using a transaction or conditional write. Verify migration and backups
-before retiring the old key. A compromised old key may already have exposed
-older copies of the data.
+### Migrating stored records
+
+1. Store the new key securely and keep the old key available.
+2. Rotate each token using its current key.
+3. Update the token and its key identifier together using a transaction or
+   conditional write.
+4. Verify the migration and required backups before retiring the old key.
+
+A compromised old key may already have exposed older copies of the data.
+
+## Development
+
+From a source checkout, create a virtual environment and run the tests.
+
+```sh
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -e .
+python -m unittest discover -s tests -v
+```
