@@ -1,0 +1,49 @@
+name: Security checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Test and audit Python runtime dependencies
+        run: |
+          python -m pip install pip-audit==2.10.1
+          python -m venv "$RUNNER_TEMP/runtime"
+          "$RUNNER_TEMP/runtime/bin/python" -m pip install .
+          "$RUNNER_TEMP/runtime/bin/python" -m unittest discover -s tests -v
+          "$RUNNER_TEMP/runtime/bin/python" -m pip freeze --exclude kivoseal > "$RUNNER_TEMP/runtime.txt"
+          python -m pip_audit --disable-pip --no-deps -r "$RUNNER_TEMP/runtime.txt"
+
+  go:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: go
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.12'
+          cache-dependency-path: go/go.sum
+      - name: Test and scan Go
+        run: |
+          go test -race ./...
+          go vet ./...
+          go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
+          "$(go env GOPATH)/bin/govulncheck" -test ./...

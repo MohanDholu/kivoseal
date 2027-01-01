@@ -1,6 +1,6 @@
 # KivoSeal
 
-KivoSeal is an open-source Python and Go library for encrypting and decrypting text and binary data. It uses AES-256-GCM to authenticate encrypted data and scrypt for password-based encryption. Version 0.5 adds streaming file encryption.
+KivoSeal is an open-source Python and Go library for encrypting and decrypting text and binary data. It uses AES-256-GCM to authenticate encrypted data and scrypt for password-based encryption. Version 1.0 provides text, binary and streaming file APIs with key rotation.
 
 ## Install
 
@@ -10,10 +10,10 @@ Install the Python package from PyPI.
 python -m pip install kivoseal
 ```
 
-For Go, run the following inside your module.
+Python 3.10 or newer and Go 1.26 or newer are required. Keep the Go toolchain updated with security patches. For Go, run the following inside your module.
 
 ```sh
-go get github.com/MohanDholu/kivoseal/go@v0.5.0
+go get github.com/MohanDholu/kivoseal/go@v1.0.0
 ```
 
 ## Use
@@ -43,7 +43,7 @@ The token contains a version marker, random 12-byte nonce and authenticated ciph
 
 Keep the 32-byte key secret in a managed key store. Retain it securely if you need to decrypt later. Never publish keys or log them. Losing the key prevents recovery. Random nonces are appropriate for bounded usage. High-volume deployments need a nonce and key-rotation strategy with usage limits. The token APIs handle data in memory. Use the file APIs below for streaming. Key exchange is not included.
 
-This library has not received an independent security audit. See [SECURITY.md](https://github.com/MohanDholu/kivoseal/blob/main/SECURITY.md) for deployment guidance and the scope of the review.
+The 1.0 release received an internal code review and dependency scans. It has not received an independent security audit. See [SECURITY.md](https://github.com/MohanDholu/kivoseal/blob/main/SECURITY.md) for deployment guidance and the scope of the review.
 
 ## Password protection
 
@@ -67,7 +67,7 @@ Password tokens use scrypt (N=131072, r=8, p=1) with a fresh 16-byte salt and AE
 
 ## Python and Go releases
 
-The Go implementation is available with `go get github.com/MohanDholu/kivoseal/go@v0.5.0` and supports the same key and password token
+The Go implementation is available with `go get github.com/MohanDholu/kivoseal/go@v1.0.0` and supports the same key and password token
 formats. Tests include interoperability vectors in both directions. See
 [RELEASE.md](https://github.com/MohanDholu/kivoseal/blob/main/RELEASE.md) for publishing instructions.
 
@@ -172,3 +172,9 @@ Protect the destination directory. File names and sizes are visible, and file
 permissions and timestamps are not preserved. See
 [FILE-FORMAT.md](https://github.com/MohanDholu/kivoseal/blob/main/FILE-FORMAT.md)
 for the format, limits and security considerations.
+
+## Security review
+
+The internal review and scanner results are documented in
+[SECURITY-REVIEW-1.0.0.md](https://github.com/MohanDholu/kivoseal/blob/main/SECURITY-REVIEW-1.0.0.md).
+An independent cryptographic audit remains outstanding.

@@ -30,8 +30,10 @@ var ErrInvalidPassword = errors.New("password must be nonempty UTF-8 and at most
 
 func GenerateKey() ([]byte, error) {
 	key := make([]byte, 32)
-	_, err := rand.Read(key)
-	return key, err
+	if _, err := rand.Read(key); err != nil {
+		return nil, err
+	}
+	return key, nil
 }
 
 func makeGCM(key []byte) (cipher.AEAD, error) {
@@ -142,6 +144,7 @@ func EncryptWithPassword(data []byte, password string) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	defer clear(key)
 	return seal(data, key, append([]byte("SBP1"), salt...))
 }
 
@@ -155,5 +158,6 @@ func DecryptWithPassword(token, password string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	defer clear(key)
 	return open(raw, key, 20)
 }

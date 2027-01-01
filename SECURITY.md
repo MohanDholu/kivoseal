@@ -1,5 +1,12 @@
 # Security notes
 
+## Review for 1.0.0
+
+The maintainers performed an internal review and ran dependency scans,
+tests and short fuzz runs. See [SECURITY-REVIEW-1.0.0.md](SECURITY-REVIEW-1.0.0.md)
+for scope and limitations. An independent cryptographic audit has not been
+performed.
+
 ## Review scope for 0.3.0
 
 The Python and Go implementations were reviewed for input handling, token

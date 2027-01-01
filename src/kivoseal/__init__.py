@@ -87,6 +87,11 @@ def rotate_key(token: str, old_key: bytes, new_key: bytes) -> str:
 
 
 def encrypt_text(text: str, key: bytes) -> str:
+    if not isinstance(text, str):
+        raise TypeError("text must be a string")
+    # UTF-8 uses at least one byte per character. Reject huge inputs before encoding.
+    if len(text) > MAX_PLAINTEXT_BYTES:
+        raise ValueError("data exceeds the 16 MiB limit")
     return encrypt(text.encode("utf-8"), key)
 
 

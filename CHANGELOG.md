@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.0
+
+- Declare the Python and Go APIs stable for the 1.x series.
+- Update Python cryptography and Go x/crypto requirements.
+- Require Go 1.26 and recommend the patched Go 1.26.12 toolchain.
+- Clear Go password-derived key buffers after use and reject oversized text before encoding.
+- Add parser fuzz tests, dependency scans and a documented internal security review.
+- Retain SBX1, SBP1 and KSF1 formats for compatible existing data.
+
 ## 0.5.0
 
 - Add streaming file encryption and decryption in Python and Go using the shared KSF1 format.

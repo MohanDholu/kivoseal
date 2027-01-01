@@ -1,6 +1,6 @@
 # KSF1 file format
 
-KivoSeal 0.5 encrypts files with a 32-byte master key. Python and Go produce
+KivoSeal 0.5 and later encrypt files with a 32-byte master key. Python and Go produce
 and read the same format. The format does not store filenames or key IDs.
 
 ## Header

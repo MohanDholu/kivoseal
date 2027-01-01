@@ -74,3 +74,13 @@ class FileTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 encrypt_file(source, source.with_name("out"), b"short")
             self.assertEqual(source.read_bytes(), b"keep")
+
+    def test_every_byte_is_authenticated_or_validated(self):
+        v = json.loads(Path(__file__).with_name("file_vectors.json").read_text())
+        key = bytes.fromhex(v["key_hex"])
+        container = base64.b64decode(v["container_base64"])
+        for offset in range(len(container)):
+            changed = bytearray(container)
+            changed[offset] ^= 1
+            with self.subTest(offset=offset), self.assertRaises(DecryptionError):
+                _decrypt_stream(io.BytesIO(changed), io.BytesIO(), key)

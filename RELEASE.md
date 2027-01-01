@@ -6,11 +6,11 @@ contain public test-only keys and passwords.
 
 ## Before publishing
 
-1. Check whether the PyPI distribution name `kivoseal` is available. If it is unavailable, choose a distinct distribution name. The import name can remain `kivoseal`.
+1. Confirm the PyPI Trusted Publisher is configured for `kivoseal`.
 2. Confirm that `go/go.mod` points to `github.com/MohanDholu/kivoseal/go`.
 3. Review the license, dependencies, security documentation and version numbers.
    Arrange an independent security review before recommending production use.
-4. Add a .gitignore and never commit real keys, passwords or credentials.
+4. Never commit real keys, passwords or credentials.
 
 ## Verify
 
@@ -21,7 +21,7 @@ python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -e . build twine
 python -m unittest discover -s tests -v
-(cd go && go mod tidy && go test ./...)
+(cd go && go test -race ./... && go vet ./...)
 python -m build
 python -m twine check dist/*
 ```
@@ -51,9 +51,9 @@ Push the repository to its public Git host. From the repository root, after
 reviewing and committing the release:
 
 ```sh
-git tag v0.5.0
-git tag go/v0.5.0
-git push origin v0.5.0 go/v0.5.0
+git tag v1.0.0
+git tag go/v1.0.0
+git push origin v1.0.0 go/v1.0.0
 ```
 
 The root tag can identify the Python release. The Go module lives in `go/`,
@@ -62,8 +62,8 @@ Never move a published tag. From a separate directory, check the module using
 your actual repository path:
 
 ```sh
-go list -m github.com/MohanDholu/kivoseal/go@v0.5.0
-go get github.com/MohanDholu/kivoseal/go@v0.5.0
+go list -m github.com/MohanDholu/kivoseal/go@v1.0.0
+go get github.com/MohanDholu/kivoseal/go@v1.0.0
 ```
 
 Run `go get` inside a separate Go module. Go tools can fetch the tagged module

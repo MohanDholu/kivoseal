@@ -1,5 +1,7 @@
 module github.com/MohanDholu/kivoseal/go
 
-go 1.23.0
+go 1.26.0
 
-require golang.org/x/crypto v0.36.0
+toolchain go1.26.12
+
+require golang.org/x/crypto v0.62.0
