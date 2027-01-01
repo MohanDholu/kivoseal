@@ -13,7 +13,7 @@ python -m pip install kivoseal
 Python 3.10 or newer and Go 1.26 or newer are required. Keep the Go toolchain updated with security patches. For Go, run the following inside your module.
 
 ```sh
-go get github.com/MohanDholu/kivoseal/go@v1.8.0
+go get github.com/MohanDholu/kivoseal/go@v1.9.0
 ```
 
 ## Use
@@ -67,7 +67,7 @@ Password tokens use scrypt (N=131072, r=8, p=1) with a fresh 16-byte salt and AE
 
 ## Python and Go releases
 
-The Go implementation is available with `go get github.com/MohanDholu/kivoseal/go@v1.8.0` and supports the same key and password token
+The Go implementation is available with `go get github.com/MohanDholu/kivoseal/go@v1.9.0` and supports the same key and password token
 formats. Tests include interoperability vectors in both directions. See
 [RELEASE.md](https://github.com/MohanDholu/kivoseal/blob/main/RELEASE.md) for publishing instructions.
 
@@ -274,7 +274,7 @@ The prefix counts toward the 64 KiB AAD limit. Existing formats remain usable.
 ## Command line (1.4.0)
 
 Install the Python package or install the Go command with
-`go install github.com/MohanDholu/kivoseal/go/cmd/kivoseal@v1.8.0`.
+`go install github.com/MohanDholu/kivoseal/go/cmd/kivoseal@v1.9.0`.
 
 ```sh
 kivoseal keygen secret.key
@@ -318,7 +318,7 @@ versioned RSA key. Install `kivoseal[google]` or `kivoseal[azure]`.
 Go cloud adapters are a separate module.
 
 ```sh
-go get github.com/MohanDholu/kivoseal/go/kms@v1.8.0
+go get github.com/MohanDholu/kivoseal/go/kms@v1.9.0
 ```
 
 ```go
@@ -390,3 +390,29 @@ err = kivoseal.DecryptFileWithAAD("input.ksf", "restored.txt", key, []byte("reco
 These APIs use KSF2 and accept up to 64 KiB of context. The original file APIs
 continue to use KSF1. Each API requires its own format. See
 [FILE-FORMAT.md](FILE-FORMAT.md) for details.
+
+## File key rotation (1.9.0)
+
+Rotate a file to a new destination with a different key. Rotation authenticates
+the source and writes encrypted output directly, using a fresh file salt.
+The destination is published only after the source is fully authenticated.
+
+```sh
+kivoseal rotate --old-key-file old.kvp --new-key-file new.kvp input.ksf rotated.ksf
+```
+
+```python
+from kivoseal import rotate_file, rotate_file_with_aad
+rotate_file("input.ksf", "rotated.ksf", old_key, new_key)
+rotate_file_with_aad("bound.ksf", "rotated-bound.ksf", old_key, new_key, b"record:7")
+```
+
+```go
+err := kivoseal.RotateFile("input.ksf", "rotated.ksf", oldKey, newKey)
+if err != nil { return err }
+err = kivoseal.RotateFileWithAAD("bound.ksf", "rotated-bound.ksf", oldKey, newKey, []byte("record:7"))
+```
+
+The CLI rotates KSF1 files. Use the AAD APIs for KSF2 files. Existing paths
+are never overwritten. Verify the new file and backups before retiring the
+old key. Rotation cannot undo exposure of older copies.

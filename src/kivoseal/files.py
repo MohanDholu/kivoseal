@@ -144,3 +144,71 @@ def decrypt_file_with_aad(source, destination, key: bytes, associated_data: byte
     if associated_data is None:
         raise TypeError("associated data must be bytes")
     _transform_file(source, destination, key, True, associated_data)
+
+
+class _ReencryptWriter:
+    """Write authenticated plaintext frames directly to a new encrypted stream."""
+
+    def __init__(self, output, key, associated_data):
+        self.output = output
+        self.context = associated_data
+        salt = os.urandom(32)
+        self.header = (b"KSF2" if associated_data is not None else _MAGIC) + salt
+        self.cipher = _file_cipher(key, salt, associated_data is not None)
+        self.index = 0
+        output.write(self.header)
+
+    def _frame(self, data):
+        nonce, aad = _frame_params(self.header, self.index, len(data), self.context)
+        self.output.write(struct.pack(">I", len(data)))
+        self.output.write(self.cipher.encrypt(nonce, data, aad))
+
+    def write(self, data):
+        if not data:
+            return 0
+        if len(data) > _CHUNK or self.index >= _MAX_CHUNKS:
+            raise ValueError("file exceeds the 64 GiB limit")
+        self._frame(data)
+        self.index += 1
+        return len(data)
+
+    def finish(self):
+        self._frame(b"")
+
+
+def _rotate_file(source, destination, old_key, new_key, associated_data):
+    import hmac
+
+    _check_context(associated_data)
+    if not all(isinstance(k, bytes) and len(k) == 32 for k in (old_key, new_key)):
+        raise ValueError("keys must be 32 bytes")
+    if hmac.compare_digest(old_key, new_key):
+        raise ValueError("new key must differ from old key")
+    destination = Path(destination)
+    if os.path.lexists(destination):
+        raise FileExistsError(f"destination already exists: {destination}")
+    with open(source, "rb") as src:
+        fd, temporary = tempfile.mkstemp(prefix=".kivoseal-", dir=destination.parent)
+        try:
+            with os.fdopen(fd, "wb") as output:
+                writer = _ReencryptWriter(output, new_key, associated_data)
+                _decrypt_stream(src, writer, old_key, associated_data)
+                writer.finish()
+                output.flush()
+                os.fsync(output.fileno())
+            os.link(temporary, destination)
+        finally:
+            os.unlink(temporary)
+
+
+def rotate_file(source, destination, old_key: bytes, new_key: bytes) -> None:
+    """Rotate a KSF1 file to a new path without writing plaintext to disk."""
+    _rotate_file(source, destination, old_key, new_key, None)
+
+
+def rotate_file_with_aad(source, destination, old_key: bytes, new_key: bytes,
+                         associated_data: bytes) -> None:
+    """Rotate a KSF2 file while preserving its external context."""
+    if associated_data is None:
+        raise TypeError("associated data must be bytes")
+    _rotate_file(source, destination, old_key, new_key, associated_data)

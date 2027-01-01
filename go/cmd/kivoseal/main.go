@@ -122,7 +122,7 @@ func createKey(path string, protected bool) error {
 
 func run(args []string) error {
 	if len(args) == 0 {
-		return errors.New("usage: kivoseal keygen KEYFILE | encrypt|decrypt --key-file KEYFILE SOURCE DESTINATION")
+		return errors.New("usage: kivoseal keygen [--passphrase] KEYFILE | encrypt|decrypt --key-file KEYFILE SOURCE DESTINATION | rotate --old-key-file OLD --new-key-file NEW SOURCE DESTINATION")
 	}
 	switch args[0] {
 	case "keygen":
@@ -135,6 +135,27 @@ func run(args []string) error {
 			return errors.New("usage: kivoseal keygen [--passphrase] KEYFILE")
 		}
 		return createKey(flags.Arg(0), *protected)
+	case "rotate":
+		flags := flag.NewFlagSet("rotate", flag.ContinueOnError)
+		oldFile := flags.String("old-key-file", "", "old key file")
+		newFile := flags.String("new-key-file", "", "new key file")
+		if err := flags.Parse(args[1:]); err != nil {
+			return err
+		}
+		if *oldFile == "" || *newFile == "" || flags.NArg() != 2 {
+			return errors.New("usage: kivoseal rotate --old-key-file OLD --new-key-file NEW SOURCE DESTINATION")
+		}
+		oldKey, err := readKey(*oldFile)
+		if err != nil {
+			return err
+		}
+		defer clear(oldKey)
+		newKey, err := readKey(*newFile)
+		if err != nil {
+			return err
+		}
+		defer clear(newKey)
+		return kivoseal.RotateFile(flags.Arg(0), flags.Arg(1), oldKey, newKey)
 	case "encrypt", "decrypt":
 		flags := flag.NewFlagSet(args[0], flag.ContinueOnError)
 		keyFile := flags.String("key-file", "", "raw 32-byte key file")

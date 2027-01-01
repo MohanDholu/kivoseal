@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.9.0
+
+- Add streaming file key rotation and a CLI rotate command for Python and Go.
+
 ## 1.8.0
 
 - Add KSF2 file encryption with external associated data in Python and Go.

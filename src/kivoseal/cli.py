@@ -6,7 +6,7 @@ import stat
 import sys
 import warnings
 
-from . import (decrypt_file, encrypt_file, generate_key, protect_key, unprotect_key)
+from . import (decrypt_file, encrypt_file, generate_key, protect_key, unprotect_key, rotate_file)
 
 
 def _prompt(confirm=False) -> str:
@@ -65,10 +65,17 @@ def main(argv=None) -> int:
         command.add_argument("--key-file", required=True)
         command.add_argument("source")
         command.add_argument("destination")
+    rotate = commands.add_parser("rotate", help="rotate a KSF1 file to a new key")
+    rotate.add_argument("--old-key-file", required=True)
+    rotate.add_argument("--new-key-file", required=True)
+    rotate.add_argument("source")
+    rotate.add_argument("destination")
     args = parser.parse_args(argv)
     try:
         if args.command == "keygen":
             _create_key(args.key_file, args.passphrase)
+        elif args.command == "rotate":
+            rotate_file(args.source, args.destination, _read_key(args.old_key_file), _read_key(args.new_key_file))
         else:
             key = _read_key(args.key_file)
             operation = encrypt_file if args.command == "encrypt" else decrypt_file
