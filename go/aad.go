@@ -48,13 +48,22 @@ func EncryptWithAAD(data, key, aad []byte) (string, error) {
 	return base64.URLEncoding.EncodeToString(raw), nil
 }
 
-// DecryptWithAAD authenticates an SBX2 token with the original associated data.
-func DecryptWithAAD(token string, key, aad []byte) ([]byte, error) {
-	header, err := aadHeader(aad)
+// decodeAADToken validates the token structure before a potentially remote unwrap.
+func decodeAADToken(token string) ([]byte, error) {
+	raw, err := decode(token, "SBX2")
 	if err != nil {
 		return nil, err
 	}
-	raw, err := decode(token, "SBX2")
+	const overhead = 4 + 12 + 16
+	if len(raw) < overhead || len(raw) > overhead+MaxPlaintextBytes {
+		return nil, ErrInvalidToken
+	}
+	return raw, nil
+}
+
+// openAAD authenticates a previously validated SBX2 token.
+func openAAD(raw, key, aad []byte) ([]byte, error) {
+	header, err := aadHeader(aad)
 	if err != nil {
 		return nil, err
 	}
@@ -62,15 +71,20 @@ func DecryptWithAAD(token string, key, aad []byte) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	min := 4 + gcm.NonceSize() + gcm.Overhead()
-	if len(raw) < min || len(raw) > min+MaxPlaintextBytes {
-		return nil, ErrInvalidToken
-	}
 	data, err := gcm.Open(nil, raw[4:4+gcm.NonceSize()], raw[4+gcm.NonceSize():], header)
 	if err != nil {
 		return nil, ErrInvalidToken
 	}
 	return data, nil
+}
+
+// DecryptWithAAD authenticates an SBX2 token with the original associated data.
+func DecryptWithAAD(token string, key, aad []byte) ([]byte, error) {
+	raw, err := decodeAADToken(token)
+	if err != nil {
+		return nil, err
+	}
+	return openAAD(raw, key, aad)
 }
 
 // RotateKeyWithAAD rotates an SBX2 token using the original associated data.

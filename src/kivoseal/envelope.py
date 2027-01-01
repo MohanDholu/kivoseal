@@ -4,7 +4,7 @@ import binascii
 from typing import Protocol
 
 from . import (MAX_AAD_BYTES, _MAX_TOKEN_CHARS, DecryptionError, decrypt_with_aad,
-               encrypt_with_aad, generate_key)
+               _decode_aad_token, _open_aad, encrypt_with_aad, generate_key)
 
 MAX_WRAPPED_KEY_BYTES = 8192
 _DOMAIN = b"KivoSeal/envelope/v1\x00"
@@ -77,19 +77,24 @@ def encrypt_envelope(data: bytes, wrapper: KeyWrapper, associated_data: bytes = 
 def decrypt_envelope(token: str, wrapper: KeyWrapper, associated_data: bytes = b"") -> bytes:
     """Unwrap the data key and authenticate the encrypted payload."""
     wrapped, payload = _split(token)
-    key = wrapper.unwrap_key(wrapped, _context(b"wrap", associated_data))
+    raw = _decode_aad_token(payload)
+    wrap_context = _context(b"wrap", associated_data)
+    data_context = _context(b"data", associated_data)
+    key = wrapper.unwrap_key(wrapped, wrap_context)
     if not isinstance(key, bytes) or len(key) != 32:
         raise DecryptionError("Invalid encrypted token")
-    return decrypt_with_aad(payload, key, _context(b"data", associated_data))
+    return _open_aad(raw, key, data_context)
 
 
 def rewrap_envelope(token: str, old_wrapper: KeyWrapper, new_wrapper: KeyWrapper,
                     associated_data: bytes = b"") -> str:
     """Verify the payload and wrap its data key with a new wrapper."""
     wrapped, payload = _split(token)
+    raw = _decode_aad_token(payload)
     context = _context(b"wrap", associated_data)
+    data_context = _context(b"data", associated_data)
     key = old_wrapper.unwrap_key(wrapped, context)
     if not isinstance(key, bytes) or len(key) != 32:
         raise DecryptionError("Invalid encrypted token")
-    decrypt_with_aad(payload, key, _context(b"data", associated_data))
+    _open_aad(raw, key, data_context)
     return _pack(new_wrapper.wrap_key(key, context), payload)

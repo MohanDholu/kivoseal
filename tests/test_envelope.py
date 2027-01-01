@@ -26,3 +26,19 @@ class EnvelopeTests(unittest.TestCase):
         broken = token[:-3] + ("A" if token[-3] != "A" else "B") + token[-2:]
         with self.assertRaises(DecryptionError):
             rewrap_envelope(broken, old, new, b"record:1")
+
+    def test_malformed_payload_does_not_call_remote_wrapper(self):
+        class CountingWrapper:
+            calls = 0
+
+            def unwrap_key(self, wrapped, context):
+                self.calls += 1
+                raise AssertionError("unexpected remote unwrap")
+
+        wrapper = CountingWrapper()
+        for token in ("KSE1.YQ==.garbage", "KSE1.YQ==.U0JYMg==", "KSE1.YQ==.U0JYMQ=="):
+            with self.assertRaises(DecryptionError):
+                decrypt_envelope(token, wrapper)
+            with self.assertRaises(DecryptionError):
+                rewrap_envelope(token, wrapper, wrapper)
+        self.assertEqual(wrapper.calls, 0)

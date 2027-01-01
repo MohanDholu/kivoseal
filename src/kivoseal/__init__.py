@@ -173,18 +173,26 @@ def encrypt_with_aad(data: bytes, key: bytes, associated_data: bytes) -> str:
     return base64.urlsafe_b64encode(_AAD_VERSION + nonce + ciphertext).decode("ascii")
 
 
-def decrypt_with_aad(token: str, key: bytes, associated_data: bytes) -> bytes:
-    """Authenticate an SBX2 token using the exact original context."""
-    cipher = _cipher(key)
-    header = _aad_header(associated_data)
+def _decode_aad_token(token: str) -> bytes:
     raw = _decode_token(token)
     if not (raw.startswith(_AAD_VERSION)
             and 4 + _NONCE_SIZE + 16 <= len(raw) <= 4 + _NONCE_SIZE + 16 + MAX_PLAINTEXT_BYTES):
         raise DecryptionError("Invalid encrypted token")
+    return raw
+
+
+def _open_aad(raw: bytes, key: bytes, associated_data: bytes) -> bytes:
+    cipher = _cipher(key)
+    header = _aad_header(associated_data)
     try:
         return cipher.decrypt(raw[4:4 + _NONCE_SIZE], raw[4 + _NONCE_SIZE:], header)
     except InvalidTag as exc:
         raise DecryptionError("Invalid encrypted token") from exc
+
+
+def decrypt_with_aad(token: str, key: bytes, associated_data: bytes) -> bytes:
+    """Authenticate an SBX2 token using the exact original context."""
+    return _open_aad(_decode_aad_token(token), key, associated_data)
 
 
 def rotate_key_with_aad(token: str, old_key: bytes, new_key: bytes, associated_data: bytes) -> str:

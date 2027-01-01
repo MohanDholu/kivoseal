@@ -79,3 +79,26 @@ func TestEnvelopeRewrap(t *testing.T) {
 		t.Fatal("wrong context accepted")
 	}
 }
+
+type countingWrapper struct{ calls int }
+
+func (w *countingWrapper) WrapKey(_, _ []byte) ([]byte, error) { panic("unexpected wrap") }
+func (w *countingWrapper) UnwrapKey(_, _ []byte) ([]byte, error) {
+	w.calls++
+	return nil, ErrInvalidToken
+}
+
+func TestMalformedEnvelopeSkipsUnwrap(t *testing.T) {
+	w := &countingWrapper{}
+	for _, token := range []string{"KSE1.YQ==.garbage", "KSE1.YQ==.U0JYMg==", "KSE1.YQ==.U0JYMQ=="} {
+		if _, err := DecryptEnvelope(token, w, nil); err == nil {
+			t.Fatal("invalid payload accepted")
+		}
+		if _, err := RewrapEnvelope(token, w, w, nil); err == nil {
+			t.Fatal("invalid payload accepted")
+		}
+	}
+	if w.calls != 0 {
+		t.Fatal("malformed payload reached wrapper")
+	}
+}

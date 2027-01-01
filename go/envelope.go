@@ -108,6 +108,10 @@ func DecryptEnvelope(token string, wrapper KeyWrapper, aad []byte) ([]byte, erro
 	if err != nil {
 		return nil, err
 	}
+	raw, err := decodeAADToken(payload)
+	if err != nil {
+		return nil, err
+	}
 	wrapContext, err := envelopeContext("wrap", aad)
 	if err != nil {
 		return nil, err
@@ -124,7 +128,7 @@ func DecryptEnvelope(token string, wrapper KeyWrapper, aad []byte) ([]byte, erro
 	if len(key) != 32 {
 		return nil, ErrInvalidToken
 	}
-	return DecryptWithAAD(payload, key, dataContext)
+	return openAAD(raw, key, dataContext)
 }
 
 // RewrapEnvelope verifies the payload and wraps its data key with a new wrapper.
@@ -133,6 +137,10 @@ func RewrapEnvelope(token string, oldWrapper, newWrapper KeyWrapper, aad []byte)
 		return "", ErrInvalidKey
 	}
 	wrapped, payload, err := splitEnvelope(token)
+	if err != nil {
+		return "", err
+	}
+	raw, err := decodeAADToken(payload)
 	if err != nil {
 		return "", err
 	}
@@ -152,7 +160,7 @@ func RewrapEnvelope(token string, oldWrapper, newWrapper KeyWrapper, aad []byte)
 	if len(key) != 32 {
 		return "", ErrInvalidToken
 	}
-	plain, err := DecryptWithAAD(payload, key, dataContext)
+	plain, err := openAAD(raw, key, dataContext)
 	if err != nil {
 		return "", err
 	}
