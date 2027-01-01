@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.0
+
+- Reuse streaming buffers in Python and Go and add memory and throughput benchmarks.
+
 ## 1.4.0
 
 - Add Python and Go command-line tools for key generation and file encryption and decryption.

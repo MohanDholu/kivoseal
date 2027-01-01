@@ -70,6 +70,7 @@ func encryptStream(source io.Reader, output io.Writer, key, salt []byte) error {
 	}
 	buf := make([]byte, fileChunkSize)
 	defer clear(buf)
+	var sealed []byte
 	var index uint32
 	for {
 		n, readErr := io.ReadFull(source, buf)
@@ -85,7 +86,11 @@ func encryptStream(source io.Reader, output io.Writer, key, salt []byte) error {
 		if err := writeBytes(output, size[:]); err != nil {
 			return err
 		}
-		if err := writeBytes(output, gcm.Seal(nil, nonce, buf[:n], aad)); err != nil {
+		if cap(sealed) < n+gcm.Overhead() {
+			sealed = make([]byte, 0, n+gcm.Overhead())
+		}
+		sealed = gcm.Seal(sealed[:0], nonce, buf[:n], aad)
+		if err := writeBytes(output, sealed); err != nil {
 			return err
 		}
 		if n == 0 {
@@ -116,6 +121,8 @@ func decryptStream(source io.Reader, output io.Writer, key []byte) error {
 		return err
 	}
 	var index uint32
+	var cipherBuffer []byte
+	defer func() { clear(cipherBuffer) }()
 	for {
 		var sizeBytes [4]byte
 		if err := readFilePart(source, sizeBytes[:]); err != nil {
@@ -125,12 +132,15 @@ func decryptStream(source io.Reader, output io.Writer, key []byte) error {
 		if size > fileChunkSize || (size > 0 && index >= fileMaxChunks) {
 			return ErrInvalidToken
 		}
-		ciphertext := make([]byte, int(size)+gcm.Overhead())
+		if needed := int(size) + gcm.Overhead(); len(cipherBuffer) < needed {
+			cipherBuffer = make([]byte, needed)
+		}
+		ciphertext := cipherBuffer[:int(size)+gcm.Overhead()]
 		if err := readFilePart(source, ciphertext); err != nil {
 			return err
 		}
 		nonce, aad := frameParams(header, index, size)
-		data, err := gcm.Open(nil, nonce, ciphertext, aad)
+		data, err := gcm.Open(ciphertext[:0], nonce, ciphertext, aad)
 		if err != nil {
 			return ErrInvalidToken
 		}

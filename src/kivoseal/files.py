@@ -30,7 +30,14 @@ def _frame_params(header: bytes, index: int, size: int) -> tuple[bytes, bytes]:
 
 
 def _read_exact(source, size: int) -> bytes:
-    parts = bytearray()
+    if size == 0:
+        return b""
+    first = source.read(size)
+    if not first:
+        raise DecryptionError("Invalid encrypted file")
+    if len(first) == size:
+        return first
+    parts = bytearray(first)
     while len(parts) < size:
         part = source.read(size - len(parts))
         if not part:

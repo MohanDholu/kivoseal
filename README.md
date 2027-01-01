@@ -13,7 +13,7 @@ python -m pip install kivoseal
 Python 3.10 or newer and Go 1.26 or newer are required. Keep the Go toolchain updated with security patches. For Go, run the following inside your module.
 
 ```sh
-go get github.com/MohanDholu/kivoseal/go@v1.4.0
+go get github.com/MohanDholu/kivoseal/go@v1.5.0
 ```
 
 ## Use
@@ -67,7 +67,7 @@ Password tokens use scrypt (N=131072, r=8, p=1) with a fresh 16-byte salt and AE
 
 ## Python and Go releases
 
-The Go implementation is available with `go get github.com/MohanDholu/kivoseal/go@v1.4.0` and supports the same key and password token
+The Go implementation is available with `go get github.com/MohanDholu/kivoseal/go@v1.5.0` and supports the same key and password token
 formats. Tests include interoperability vectors in both directions. See
 [RELEASE.md](https://github.com/MohanDholu/kivoseal/blob/main/RELEASE.md) for publishing instructions.
 
@@ -274,7 +274,7 @@ The prefix counts toward the 64 KiB AAD limit. Existing formats remain usable.
 ## Command line (1.4.0)
 
 Install the Python package or install the Go command with
-`go install github.com/MohanDholu/kivoseal/go/cmd/kivoseal@v1.4.0`.
+`go install github.com/MohanDholu/kivoseal/go/cmd/kivoseal@v1.5.0`.
 
 ```sh
 kivoseal keygen secret.key
@@ -286,3 +286,9 @@ Both commands use the same raw 32-byte key files and KSF1 format.
 Key generation and file operations refuse to overwrite existing destinations.
 Store the key in a protected location and retain a secure backup. Anyone with
 the key can decrypt the files. File names and sizes remain visible.
+
+## Streaming performance (1.5.0)
+
+Python and Go reuse buffers during file processing to reduce allocations.
+See [benchmarks/README.md](benchmarks/README.md) for reproducible commands,
+measurement limitations and sample results. KSF1 remains unchanged.
