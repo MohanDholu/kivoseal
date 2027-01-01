@@ -9,7 +9,10 @@ permissions:
   contents: read
 
 jobs:
+  interop:
+    uses: ./.github/workflows/interoperability.yml
   build:
+    needs: interop
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

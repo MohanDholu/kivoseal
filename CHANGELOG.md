@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.11.0
+
+- Add live Python/Go interoperability tests across Linux, Windows and macOS in CI.
+
 ## 1.10.0
 
 - Expose blocking stream encryption and decryption APIs in Python and Go for KSF1 and KSF2.

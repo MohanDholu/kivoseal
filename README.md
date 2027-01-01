@@ -13,7 +13,7 @@ python -m pip install kivoseal
 Python 3.10 or newer and Go 1.26 or newer are required. Keep the Go toolchain updated with security patches. For Go, run the following inside your module.
 
 ```sh
-go get github.com/MohanDholu/kivoseal/go@v1.10.0
+go get github.com/MohanDholu/kivoseal/go@v1.11.0
 ```
 
 ## Use
@@ -67,7 +67,7 @@ Password tokens use scrypt (N=131072, r=8, p=1) with a fresh 16-byte salt and AE
 
 ## Python and Go releases
 
-The Go implementation is available with `go get github.com/MohanDholu/kivoseal/go@v1.10.0` and supports the same key and password token
+The Go implementation is available with `go get github.com/MohanDholu/kivoseal/go@v1.11.0` and supports the same key and password token
 formats. Tests include interoperability vectors in both directions. See
 [RELEASE.md](https://github.com/MohanDholu/kivoseal/blob/main/RELEASE.md) for publishing instructions.
 
@@ -274,7 +274,7 @@ The prefix counts toward the 64 KiB AAD limit. Existing formats remain usable.
 ## Command line (1.4.0)
 
 Install the Python package or install the Go command with
-`go install github.com/MohanDholu/kivoseal/go/cmd/kivoseal@v1.10.0`.
+`go install github.com/MohanDholu/kivoseal/go/cmd/kivoseal@v1.11.0`.
 
 ```sh
 kivoseal keygen secret.key
@@ -318,7 +318,7 @@ versioned RSA key. Install `kivoseal[google]` or `kivoseal[azure]`.
 Go cloud adapters are a separate module.
 
 ```sh
-go get github.com/MohanDholu/kivoseal/go/kms@v1.10.0
+go get github.com/MohanDholu/kivoseal/go/kms@v1.11.0
 ```
 
 ```go
@@ -441,3 +441,19 @@ writing it, but the complete stream is verified only on successful return.
 Stage output privately and discard it on any error. The APIs do not close or
 flush caller-owned streams. Use file APIs when atomic destination publication
 is required.
+
+## Interoperability testing (1.11.0)
+
+The GitHub Actions matrix tests Linux, Windows and macOS with Python 3.10,
+3.12 and 3.13. It generates fresh ciphertext in each language and verifies
+it in the other, including token, keyring, envelope, protected key, stream and
+CLI formats.
+
+Run locally from a source checkout with Python and Go installed.
+
+```sh
+python -m pip install -e .
+python tests/run_interop.py
+```
+
+The publishing workflow requires the interoperability matrix to pass.
