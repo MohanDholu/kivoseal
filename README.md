@@ -13,7 +13,7 @@ python -m pip install kivoseal
 Python 3.10 or newer and Go 1.26 or newer are required. Keep the Go toolchain updated with security patches. For Go, run the following inside your module.
 
 ```sh
-go get github.com/MohanDholu/kivoseal/go@v1.2.0
+go get github.com/MohanDholu/kivoseal/go@v1.3.0
 ```
 
 ## Use
@@ -67,7 +67,7 @@ Password tokens use scrypt (N=131072, r=8, p=1) with a fresh 16-byte salt and AE
 
 ## Python and Go releases
 
-The Go implementation is available with `go get github.com/MohanDholu/kivoseal/go@v1.2.0` and supports the same key and password token
+The Go implementation is available with `go get github.com/MohanDholu/kivoseal/go@v1.3.0` and supports the same key and password token
 formats. Tests include interoperability vectors in both directions. See
 [RELEASE.md](https://github.com/MohanDholu/kivoseal/blob/main/RELEASE.md) for publishing instructions.
 
@@ -237,3 +237,36 @@ context consisting of `KivoSeal/keyring/v1\0` (with a final zero byte), the
 one-byte ID length, the ID and the caller's context. This prefix counts toward
 the 64 KiB AAD limit. Keys are copied when constructing a keyring. Keyrings
 do not store or retrieve keys from external services.
+
+## Envelope encryption (1.3.0)
+
+Each envelope uses a fresh data key. A key wrapper protects that key with a
+separate key encryption key. Rewrapping verifies the payload and changes the
+wrapped key without changing the encrypted payload.
+
+```python
+from kivoseal import LocalKeyWrapper, encrypt_envelope, decrypt_envelope
+wrapper = LocalKeyWrapper(kek)  # 32-byte key from a secure key store
+token = encrypt_envelope(b"hello", wrapper, b"record:7")
+assert decrypt_envelope(token, wrapper, b"record:7") == b"hello"
+```
+
+```go
+wrapper, err := kivoseal.NewLocalKeyWrapper(kek)
+if err != nil { return err }
+token, err := kivoseal.EncryptEnvelope([]byte("hello"), wrapper, []byte("record:7"))
+if err != nil { return err }
+plaintext, err := kivoseal.DecryptEnvelope(token, wrapper, []byte("record:7"))
+```
+
+Python supports the `KeyWrapper` protocol and Go the `KeyWrapper` interface.
+Custom wrappers must authenticate the exact context and return a 32-byte key
+on unwrap. Protect credentials and restrict permissions when connecting a
+wrapper to an external service. Wrapped keys are limited to 8192 bytes.
+Use `rewrap_envelope` or `RewrapEnvelope` to migrate to a new wrapper.
+
+KSE1 consists of the marker, canonical padded URL-safe Base64 of the wrapped
+key, and an SBX2 payload, separated by periods. The wrapper and payload use
+separate contexts prefixed by `KivoSeal/envelope/v1`, a zero byte, the ASCII
+word `wrap` or `data`, and another zero byte. The caller's AAD follows.
+The prefix counts toward the 64 KiB AAD limit. Existing formats remain usable.

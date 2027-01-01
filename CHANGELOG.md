@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.0
+
+- Add envelope encryption with pluggable key wrapping and verified rewrapping in Python and Go.
+
 ## 1.2.0
 
 - Add Python and Go keyrings with named active keys and authenticated key IDs.

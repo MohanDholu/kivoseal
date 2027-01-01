@@ -196,3 +196,5 @@ def rotate_key_with_aad(token: str, old_key: bytes, new_key: bytes, associated_d
     return encrypt_with_aad(decrypt_with_aad(token, old_key, associated_data), new_key, associated_data)
 
 from .keyring import Keyring
+from .envelope import (KeyWrapper, LocalKeyWrapper, encrypt_envelope,
+                       decrypt_envelope, rewrap_envelope)
