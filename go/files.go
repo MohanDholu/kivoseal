@@ -23,12 +23,20 @@ const (
 var ErrFileTooLarge = errors.New("file exceeds the 64 GiB limit")
 
 func fileCipher(key, salt []byte) (cipher.AEAD, error) {
+	return fileCipherVersion(key, salt, false)
+}
+
+func fileCipherVersion(key, salt []byte, bound bool) (cipher.AEAD, error) {
 	if len(key) != 32 {
 		return nil, ErrInvalidKey
 	}
 	derived := make([]byte, 32)
 	defer clear(derived)
-	if _, err := io.ReadFull(hkdf.New(sha256.New, key, salt, []byte(fileInfo)), derived); err != nil {
+	info := fileInfo
+	if bound {
+		info = "KivoSeal file v2"
+	}
+	if _, err := io.ReadFull(hkdf.New(sha256.New, key, salt, []byte(info)), derived); err != nil {
 		return nil, err
 	}
 	block, err := aes.NewCipher(derived)
@@ -48,6 +56,17 @@ func frameParams(header []byte, index, size uint32) ([]byte, []byte) {
 	return nonce, aad
 }
 
+func fileFrameParams(header []byte, index, size uint32, aad []byte, bound bool) ([]byte, []byte) {
+	nonce, frameAAD := frameParams(header, index, size)
+	if bound {
+		var length [4]byte
+		binary.BigEndian.PutUint32(length[:], uint32(len(aad)))
+		frameAAD = append(frameAAD, length[:]...)
+		frameAAD = append(frameAAD, aad...)
+	}
+	return nonce, frameAAD
+}
+
 func writeBytes(w io.Writer, data []byte) error {
 	n, err := w.Write(data)
 	if err != nil {
@@ -60,11 +79,22 @@ func writeBytes(w io.Writer, data []byte) error {
 }
 
 func encryptStream(source io.Reader, output io.Writer, key, salt []byte) error {
-	gcm, err := fileCipher(key, salt)
+	return encryptStreamBound(source, output, key, salt, nil, false)
+}
+
+func encryptStreamBound(source io.Reader, output io.Writer, key, salt, aad []byte, bound bool) error {
+	if bound && len(aad) > MaxAADBytes {
+		return ErrAADTooLarge
+	}
+	gcm, err := fileCipherVersion(key, salt, bound)
 	if err != nil {
 		return err
 	}
-	header := append([]byte("KSF1"), salt...)
+	magic := "KSF1"
+	if bound {
+		magic = "KSF2"
+	}
+	header := append([]byte(magic), salt...)
 	if err := writeBytes(output, header); err != nil {
 		return err
 	}
@@ -80,7 +110,7 @@ func encryptStream(source io.Reader, output io.Writer, key, salt []byte) error {
 		if n > 0 && index >= fileMaxChunks {
 			return ErrFileTooLarge
 		}
-		nonce, aad := frameParams(header, index, uint32(n))
+		nonce, frameAAD := fileFrameParams(header, index, uint32(n), aad, bound)
 		var size [4]byte
 		binary.BigEndian.PutUint32(size[:], uint32(n))
 		if err := writeBytes(output, size[:]); err != nil {
@@ -89,7 +119,7 @@ func encryptStream(source io.Reader, output io.Writer, key, salt []byte) error {
 		if cap(sealed) < n+gcm.Overhead() {
 			sealed = make([]byte, 0, n+gcm.Overhead())
 		}
-		sealed = gcm.Seal(sealed[:0], nonce, buf[:n], aad)
+		sealed = gcm.Seal(sealed[:0], nonce, buf[:n], frameAAD)
 		if err := writeBytes(output, sealed); err != nil {
 			return err
 		}
@@ -109,14 +139,25 @@ func readFilePart(source io.Reader, data []byte) error {
 }
 
 func decryptStream(source io.Reader, output io.Writer, key []byte) error {
+	return decryptStreamBound(source, output, key, nil, false)
+}
+
+func decryptStreamBound(source io.Reader, output io.Writer, key, aad []byte, bound bool) error {
+	if bound && len(aad) > MaxAADBytes {
+		return ErrAADTooLarge
+	}
 	header := make([]byte, 36)
 	if err := readFilePart(source, header); err != nil {
 		return err
 	}
-	if string(header[:4]) != "KSF1" {
+	magic := "KSF1"
+	if bound {
+		magic = "KSF2"
+	}
+	if string(header[:4]) != magic {
 		return ErrInvalidToken
 	}
-	gcm, err := fileCipher(key, header[4:])
+	gcm, err := fileCipherVersion(key, header[4:], bound)
 	if err != nil {
 		return err
 	}
@@ -139,8 +180,8 @@ func decryptStream(source io.Reader, output io.Writer, key []byte) error {
 		if err := readFilePart(source, ciphertext); err != nil {
 			return err
 		}
-		nonce, aad := frameParams(header, index, size)
-		data, err := gcm.Open(ciphertext[:0], nonce, ciphertext, aad)
+		nonce, frameAAD := fileFrameParams(header, index, size, aad, bound)
+		data, err := gcm.Open(ciphertext[:0], nonce, ciphertext, frameAAD)
 		if err != nil {
 			return ErrInvalidToken
 		}
@@ -165,6 +206,13 @@ func decryptStream(source io.Reader, output io.Writer, key []byte) error {
 }
 
 func transformFile(source, destination string, key []byte, decrypting bool) error {
+	return transformFileBound(source, destination, key, decrypting, nil, false)
+}
+
+func transformFileBound(source, destination string, key []byte, decrypting bool, aad []byte, bound bool) error {
+	if bound && len(aad) > MaxAADBytes {
+		return ErrAADTooLarge
+	}
 	if len(key) != 32 {
 		return ErrInvalidKey
 	}
@@ -186,11 +234,11 @@ func transformFile(source, destination string, key []byte, decrypting bool) erro
 	defer os.Remove(name)
 	defer tmp.Close()
 	if decrypting {
-		err = decryptStream(src, tmp, key)
+		err = decryptStreamBound(src, tmp, key, aad, bound)
 	} else {
 		salt := make([]byte, 32)
 		if _, err = rand.Read(salt); err == nil {
-			err = encryptStream(src, tmp, key, salt)
+			err = encryptStreamBound(src, tmp, key, salt, aad, bound)
 		}
 	}
 	if err != nil {
@@ -214,4 +262,14 @@ func EncryptFile(source, destination string, key []byte) error {
 // DecryptFile authenticates and decrypts source to a new destination.
 func DecryptFile(source, destination string, key []byte) error {
 	return transformFile(source, destination, key, true)
+}
+
+// EncryptFileWithAAD encrypts a file as KSF2, binding it to external context.
+func EncryptFileWithAAD(source, destination string, key, aad []byte) error {
+	return transformFileBound(source, destination, key, false, aad, true)
+}
+
+// DecryptFileWithAAD authenticates and decrypts a KSF2 file.
+func DecryptFileWithAAD(source, destination string, key, aad []byte) error {
+	return transformFileBound(source, destination, key, true, aad, true)
 }

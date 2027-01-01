@@ -13,7 +13,7 @@ python -m pip install kivoseal
 Python 3.10 or newer and Go 1.26 or newer are required. Keep the Go toolchain updated with security patches. For Go, run the following inside your module.
 
 ```sh
-go get github.com/MohanDholu/kivoseal/go@v1.7.0
+go get github.com/MohanDholu/kivoseal/go@v1.8.0
 ```
 
 ## Use
@@ -67,7 +67,7 @@ Password tokens use scrypt (N=131072, r=8, p=1) with a fresh 16-byte salt and AE
 
 ## Python and Go releases
 
-The Go implementation is available with `go get github.com/MohanDholu/kivoseal/go@v1.7.0` and supports the same key and password token
+The Go implementation is available with `go get github.com/MohanDholu/kivoseal/go@v1.8.0` and supports the same key and password token
 formats. Tests include interoperability vectors in both directions. See
 [RELEASE.md](https://github.com/MohanDholu/kivoseal/blob/main/RELEASE.md) for publishing instructions.
 
@@ -274,7 +274,7 @@ The prefix counts toward the 64 KiB AAD limit. Existing formats remain usable.
 ## Command line (1.4.0)
 
 Install the Python package or install the Go command with
-`go install github.com/MohanDholu/kivoseal/go/cmd/kivoseal@v1.7.0`.
+`go install github.com/MohanDholu/kivoseal/go/cmd/kivoseal@v1.8.0`.
 
 ```sh
 kivoseal keygen secret.key
@@ -318,7 +318,7 @@ versioned RSA key. Install `kivoseal[google]` or `kivoseal[azure]`.
 Go cloud adapters are a separate module.
 
 ```sh
-go get github.com/MohanDholu/kivoseal/go/kms@v1.7.0
+go get github.com/MohanDholu/kivoseal/go/kms@v1.8.0
 ```
 
 ```go
@@ -369,3 +369,24 @@ KVP1 files contain the ASCII marker `KVP1` and a newline followed by an SBP1
 token containing the marker `KVP1` and the 32-byte key. Python provides
 `protect_key` and `unprotect_key`, and Go provides `ProtectKey` and
 `UnprotectKey`. New passphrases must contain 12–1024 UTF-8 bytes.
+
+## File associated data (1.8.0)
+
+Use the AAD file APIs to bind a file to trusted context, such as a record ID.
+Supply the same bytes during decryption. Context is not stored in the file.
+
+```python
+from kivoseal import encrypt_file_with_aad, decrypt_file_with_aad
+encrypt_file_with_aad("input.txt", "input.ksf", key, b"record:7")
+decrypt_file_with_aad("input.ksf", "restored.txt", key, b"record:7")
+```
+
+```go
+err := kivoseal.EncryptFileWithAAD("input.txt", "input.ksf", key, []byte("record:7"))
+if err != nil { return err }
+err = kivoseal.DecryptFileWithAAD("input.ksf", "restored.txt", key, []byte("record:7"))
+```
+
+These APIs use KSF2 and accept up to 64 KiB of context. The original file APIs
+continue to use KSF1. Each API requires its own format. See
+[FILE-FORMAT.md](FILE-FORMAT.md) for details.

@@ -9,7 +9,7 @@ from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
-from . import DecryptionError
+from . import DecryptionError, MAX_AAD_BYTES
 
 _MAGIC = b"KSF1"
 _CHUNK = 1024 * 1024
@@ -17,16 +17,27 @@ _MAX_CHUNKS = 65536
 _INFO = b"KivoSeal file v1"
 
 
-def _file_cipher(key: bytes, salt: bytes) -> AESGCM:
+def _file_cipher(key: bytes, salt: bytes, bound=False) -> AESGCM:
     if not isinstance(key, bytes) or len(key) != 32:
         raise ValueError("key must be 32 bytes")
-    derived = HKDF(algorithm=hashes.SHA256(), length=32, salt=salt, info=_INFO).derive(key)
+    derived = HKDF(algorithm=hashes.SHA256(), length=32, salt=salt, info=b"KivoSeal file v2" if bound else _INFO).derive(key)
     return AESGCM(derived)
 
 
-def _frame_params(header: bytes, index: int, size: int) -> tuple[bytes, bytes]:
+def _frame_params(header: bytes, index: int, size: int, associated_data=None) -> tuple[bytes, bytes]:
     counter = struct.pack(">I", index)
-    return b"\0" * 8 + counter, header + counter + struct.pack(">I", size)
+    aad = header + counter + struct.pack(">I", size)
+    if associated_data is not None:
+        aad += struct.pack(">I", len(associated_data)) + associated_data
+    return b"\0" * 8 + counter, aad
+
+
+def _check_context(associated_data):
+    if associated_data is not None:
+        if not isinstance(associated_data, bytes):
+            raise TypeError("associated data must be bytes")
+        if len(associated_data) > MAX_AAD_BYTES:
+            raise ValueError("associated data exceeds the 64 KiB limit")
 
 
 def _read_exact(source, size: int) -> bytes:
@@ -46,16 +57,17 @@ def _read_exact(source, size: int) -> bytes:
     return bytes(parts)
 
 
-def _encrypt_stream(source, output, key: bytes, salt: bytes) -> None:
-    cipher = _file_cipher(key, salt)
-    header = _MAGIC + salt
+def _encrypt_stream(source, output, key: bytes, salt: bytes, associated_data=None) -> None:
+    _check_context(associated_data)
+    cipher = _file_cipher(key, salt, associated_data is not None)
+    header = (b"KSF2" if associated_data is not None else _MAGIC) + salt
     output.write(header)
     index = 0
     while True:
         data = source.read(_CHUNK)
         if data and index >= _MAX_CHUNKS:
             raise ValueError("file exceeds the 64 GiB limit")
-        nonce, aad = _frame_params(header, index, len(data))
+        nonce, aad = _frame_params(header, index, len(data), associated_data)
         output.write(struct.pack(">I", len(data)))
         output.write(cipher.encrypt(nonce, data, aad))
         if not data:
@@ -63,18 +75,19 @@ def _encrypt_stream(source, output, key: bytes, salt: bytes) -> None:
         index += 1
 
 
-def _decrypt_stream(source, output, key: bytes) -> None:
+def _decrypt_stream(source, output, key: bytes, associated_data=None) -> None:
+    _check_context(associated_data)
     header = _read_exact(source, 36)
-    if not header.startswith(_MAGIC):
+    if not header.startswith(b"KSF2" if associated_data is not None else _MAGIC):
         raise DecryptionError("Invalid encrypted file")
-    cipher = _file_cipher(key, header[4:])
+    cipher = _file_cipher(key, header[4:], associated_data is not None)
     index = 0
     while True:
         size = struct.unpack(">I", _read_exact(source, 4))[0]
         if size > _CHUNK or (size and index >= _MAX_CHUNKS):
             raise DecryptionError("Invalid encrypted file")
         ciphertext = _read_exact(source, size + 16)
-        nonce, aad = _frame_params(header, index, size)
+        nonce, aad = _frame_params(header, index, size, associated_data)
         try:
             data = cipher.decrypt(nonce, ciphertext, aad)
         except InvalidTag as exc:
@@ -87,7 +100,8 @@ def _decrypt_stream(source, output, key: bytes) -> None:
         index += 1
 
 
-def _transform_file(source, destination, key: bytes, decrypting: bool) -> None:
+def _transform_file(source, destination, key: bytes, decrypting: bool, associated_data=None) -> None:
+    _check_context(associated_data)
     if not isinstance(key, bytes) or len(key) != 32:
         raise ValueError("key must be 32 bytes")
     destination = Path(destination)
@@ -98,9 +112,9 @@ def _transform_file(source, destination, key: bytes, decrypting: bool) -> None:
         try:
             with os.fdopen(fd, "wb") as output:
                 if decrypting:
-                    _decrypt_stream(src, output, key)
+                    _decrypt_stream(src, output, key, associated_data)
                 else:
-                    _encrypt_stream(src, output, key, os.urandom(32))
+                    _encrypt_stream(src, output, key, os.urandom(32), associated_data)
                 output.flush()
                 os.fsync(output.fileno())
             # Publish without replacing an existing destination, including in a race.
@@ -117,3 +131,16 @@ def encrypt_file(source, destination, key: bytes) -> None:
 def decrypt_file(source, destination, key: bytes) -> None:
     """Authenticate and decrypt a file to a new path. Never overwrite a file."""
     _transform_file(source, destination, key, True)
+
+def encrypt_file_with_aad(source, destination, key: bytes, associated_data: bytes) -> None:
+    """Encrypt a file as KSF2, authenticating external context."""
+    if associated_data is None:
+        raise TypeError("associated data must be bytes")
+    _transform_file(source, destination, key, False, associated_data)
+
+
+def decrypt_file_with_aad(source, destination, key: bytes, associated_data: bytes) -> None:
+    """Authenticate and decrypt a KSF2 file using the original context."""
+    if associated_data is None:
+        raise TypeError("associated data must be bytes")
+    _transform_file(source, destination, key, True, associated_data)

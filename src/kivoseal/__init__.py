@@ -11,6 +11,7 @@ _VERSION = b"SBX1"
 _NONCE_SIZE = 12
 MAX_PLAINTEXT_BYTES = 16 * 1024 * 1024
 MAX_PASSWORD_BYTES = 1024
+MAX_AAD_BYTES = 64 * 1024
 # Largest supported header, nonce and authentication tag together.
 _MAX_TOKEN_CHARS = ((MAX_PLAINTEXT_BYTES + 48 + 2) // 3) * 4
 
@@ -147,7 +148,7 @@ def decrypt_with_password(token: str, password: str) -> bytes:
 
 
 # File operations use a separate streaming format.
-from .files import decrypt_file, encrypt_file
+from .files import (decrypt_file, encrypt_file, decrypt_file_with_aad, encrypt_file_with_aad)
 
 
 # SBX2 authenticates caller-supplied context without storing it in the token.

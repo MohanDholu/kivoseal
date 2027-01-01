@@ -39,3 +39,13 @@ length reveals the plaintext size. The APIs do not preserve file permissions
 or timestamps. Keep the key separately in a managed key store.
 
 This format has not received an independent cryptographic audit.
+
+## KSF2 with external associated data
+
+The AAD file APIs use the marker `KSF2` and HKDF-SHA256 info
+`KivoSeal file v2`. The salt, framing, nonce and limits match KSF1.
+For each frame, append a four-byte big-endian context length and the context
+bytes to the KSF1-style frame AAD, using the KSF2 header. Context is limited
+to 64 KiB and is never stored in the file. Decryption requires the exact
+same context. Even empty context uses KSF2. The original APIs continue to
+read and write KSF1.
