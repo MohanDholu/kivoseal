@@ -114,3 +114,77 @@ func TestCanonicalEncoding(t *testing.T) {
 		}
 	}
 }
+
+func TestRotateKey(t *testing.T) {
+	oldKey, err := GenerateKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	newKey, err := GenerateKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, data := range [][]byte{nil, []byte("hello")} {
+		token, err := Encrypt(data, oldKey)
+		if err != nil {
+			t.Fatal(err)
+		}
+		rotated, err := RotateKey(token, oldKey, newKey)
+		if err != nil {
+			t.Fatal(err)
+		}
+		plain, err := Decrypt(rotated, newKey)
+		if err != nil || string(plain) != string(data) {
+			t.Fatalf("rotated: %v", err)
+		}
+		if _, err := Decrypt(rotated, oldKey); err == nil {
+			t.Fatal("old key accepted")
+		}
+		again, err := RotateKey(token, oldKey, newKey)
+		if err != nil || again == rotated {
+			t.Fatalf("fresh nonce: %v", err)
+		}
+		if _, err := RotateKey(token, oldKey, oldKey); err != ErrSameKey {
+			t.Fatal("same key accepted")
+		}
+		if _, err := RotateKey(token, oldKey, []byte("short")); err != ErrInvalidKey {
+			t.Fatal("short key accepted")
+		}
+		raw, _ := base64.URLEncoding.DecodeString(token)
+		raw[len(raw)-1] ^= 1
+		if _, err := RotateKey(base64.URLEncoding.EncodeToString(raw), oldKey, newKey); err != ErrInvalidToken {
+			t.Fatal("tampered token accepted")
+		}
+	}
+}
+
+func TestRotatePythonToken(t *testing.T) {
+	raw, err := os.ReadFile("testdata/vectors.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var v struct {
+		KeyHex    string `json:"key_hex"`
+		Token     string `json:"python_key_token"`
+		Plaintext string `json:"plaintext"`
+	}
+	if err := json.Unmarshal(raw, &v); err != nil {
+		t.Fatal(err)
+	}
+	oldKey, err := hex.DecodeString(v.KeyHex)
+	if err != nil {
+		t.Fatal(err)
+	}
+	newKey, err := GenerateKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	rotated, err := RotateKey(v.Token, oldKey, newKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := Decrypt(rotated, newKey)
+	if err != nil || string(data) != v.Plaintext {
+		t.Fatalf("rotated vector: %v", err)
+	}
+}

@@ -61,7 +61,7 @@ Password tokens use scrypt (N=131072, r=8, p=1) with a fresh 16-byte salt and AE
 
 ## Python and Go releases
 
-The Go implementation is available with `go get github.com/MohanDholu/kivoseal/go@v0.3.0` and supports the same key and password token
+The Go implementation is available with `go get github.com/MohanDholu/kivoseal/go@v0.4.0` and supports the same key and password token
 formats. Tests include interoperability vectors in both directions. See
 [RELEASE.md](https://github.com/MohanDholu/kivoseal/blob/main/RELEASE.md) for publishing instructions.
 
@@ -79,3 +79,30 @@ source .venv/bin/activate
 python -m pip install -e .
 python -m unittest discover -s tests -v
 ```
+
+## Key rotation
+
+For tokens created with `encrypt` or `encrypt_text`, use a new 32-byte key
+to rotate an existing token.
+
+```python
+from kivoseal import generate_key, encrypt, decrypt, rotate_key
+
+# Example keys. In an application, retrieve them from your key store.
+old_key = generate_key()
+new_key = generate_key()
+token = encrypt(b"Hello", old_key)
+rotated = rotate_key(token, old_key, new_key)
+assert decrypt(rotated, new_key) == b"Hello"
+```
+
+Go provides `RotateKey(token, oldKey, newKey)`, which returns a token and an
+error. Both functions authenticate the old token and generate a fresh nonce.
+They reject identical keys and leave stored data unchanged if rotation fails.
+Password tokens use a separate format and are not accepted by these functions.
+
+For stored records, keep a key identifier alongside each token. Store the new
+key securely, rotate each record, then update its token and key identifier
+together using a transaction or conditional write. Verify migration and backups
+before retiring the old key. A compromised old key may already have exposed
+older copies of the data.

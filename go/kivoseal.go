@@ -5,6 +5,7 @@ import (
 	"crypto/aes"
 	"crypto/cipher"
 	"crypto/rand"
+	"crypto/subtle"
 	"encoding/base64"
 	"errors"
 	"strings"
@@ -23,6 +24,7 @@ const maxTokenChars = ((MaxPlaintextBytes + 48 + 2) / 3) * 4
 
 var ErrDataTooLarge = errors.New("data exceeds the 16 MiB limit")
 var ErrInvalidToken = errors.New("invalid encrypted token")
+var ErrSameKey = errors.New("new key must differ from old key")
 var ErrInvalidKey = errors.New("key must be 32 bytes")
 var ErrInvalidPassword = errors.New("password must be nonempty UTF-8 and at most 1024 bytes")
 
@@ -101,6 +103,23 @@ func Decrypt(token string, key []byte) ([]byte, error) {
 		return nil, err
 	}
 	return open(raw, key, 4)
+}
+
+// RotateKey authenticates a key token and re-encrypts it with a different key.
+// The returned token uses a fresh nonce. Keep the old key until migration is complete.
+func RotateKey(token string, oldKey, newKey []byte) (string, error) {
+	if len(oldKey) != 32 || len(newKey) != 32 {
+		return "", ErrInvalidKey
+	}
+	if subtle.ConstantTimeCompare(oldKey, newKey) == 1 {
+		return "", ErrSameKey
+	}
+	data, err := Decrypt(token, oldKey)
+	if err != nil {
+		return "", err
+	}
+	defer clear(data)
+	return Encrypt(data, newKey)
 }
 
 func passwordKey(password string, salt []byte) ([]byte, error) {

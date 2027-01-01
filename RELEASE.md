@@ -51,9 +51,9 @@ Push the repository to its public Git host. From the repository root, after
 reviewing and committing the release:
 
 ```sh
-git tag v0.3.0
-git tag go/v0.3.0
-git push origin v0.3.0 go/v0.3.0
+git tag v0.4.0
+git tag go/v0.4.0
+git push origin v0.4.0 go/v0.4.0
 ```
 
 The root tag can identify the Python release. The Go module lives in `go/`,
@@ -62,8 +62,8 @@ Never move a published tag. From a separate directory, check the module using
 your actual repository path:
 
 ```sh
-go list -m github.com/MohanDholu/kivoseal/go@v0.3.0
-go get github.com/MohanDholu/kivoseal/go@v0.3.0
+go list -m github.com/MohanDholu/kivoseal/go@v0.4.0
+go get github.com/MohanDholu/kivoseal/go@v0.4.0
 ```
 
 Run `go get` inside a separate Go module. Go tools can fetch the tagged module

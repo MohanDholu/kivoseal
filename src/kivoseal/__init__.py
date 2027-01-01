@@ -1,6 +1,7 @@
 """Authenticated encryption using AES-256-GCM."""
 import base64
 import binascii
+import hmac
 import os
 
 from cryptography.exceptions import InvalidTag
@@ -70,6 +71,19 @@ def decrypt(token: str, key: bytes) -> bytes:
         return cipher.decrypt(nonce, ciphertext, _VERSION)
     except InvalidTag as exc:
         raise DecryptionError("Invalid encrypted token") from exc
+
+
+def rotate_key(token: str, old_key: bytes, new_key: bytes) -> str:
+    """Authenticate a key token and re-encrypt it with a different key.
+
+    The returned token uses a fresh nonce. Keep the old key until all stored
+    tokens have been migrated and verified.
+    """
+    _cipher(old_key)
+    _cipher(new_key)
+    if hmac.compare_digest(old_key, new_key):
+        raise ValueError("new key must differ from old key")
+    return encrypt(decrypt(token, old_key), new_key)
 
 
 def encrypt_text(text: str, key: bytes) -> str:

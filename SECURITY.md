@@ -25,3 +25,13 @@ and scrypt.
 
 For a security report, use the repository's private vulnerability reporting
 feature if enabled. Avoid posting secrets or exploit details in a public issue.
+
+## Key rotation
+
+Rotation decrypts data in memory and encrypts it under the new key with a fresh
+nonce. Protect both keys during migration. Keep the old key available until
+all records and required backups have been migrated or retired. Use atomic
+writes to prevent a token from being paired with the wrong key identifier.
+
+The Go helper clears its plaintext buffer after use on a best effort basis.
+Python bytes cannot be reliably wiped. Rotation cannot undo past exposure.

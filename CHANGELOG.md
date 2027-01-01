@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0
+
+- Add Python `rotate_key` and Go `RotateKey` for authenticated key rotation.
+- Document migration, key identifiers and retirement of old keys.
+- Preserve the existing token formats.
+
 ## 0.3.1
 
 - Add the README as the PyPI project description and improve the package summary.
