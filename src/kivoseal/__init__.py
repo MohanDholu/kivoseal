@@ -149,7 +149,8 @@ def decrypt_with_password(token: str, password: str) -> bytes:
 
 # File operations use a separate streaming format.
 from .files import (decrypt_file, encrypt_file, decrypt_file_with_aad, encrypt_file_with_aad,
-                    rotate_file, rotate_file_with_aad)
+                    rotate_file, rotate_file_with_aad, encrypt_stream, decrypt_stream,
+                    encrypt_stream_with_aad, decrypt_stream_with_aad)
 
 
 # SBX2 authenticates caller-supplied context without storing it in the token.

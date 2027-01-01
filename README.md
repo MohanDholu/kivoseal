@@ -13,7 +13,7 @@ python -m pip install kivoseal
 Python 3.10 or newer and Go 1.26 or newer are required. Keep the Go toolchain updated with security patches. For Go, run the following inside your module.
 
 ```sh
-go get github.com/MohanDholu/kivoseal/go@v1.9.0
+go get github.com/MohanDholu/kivoseal/go@v1.10.0
 ```
 
 ## Use
@@ -67,7 +67,7 @@ Password tokens use scrypt (N=131072, r=8, p=1) with a fresh 16-byte salt and AE
 
 ## Python and Go releases
 
-The Go implementation is available with `go get github.com/MohanDholu/kivoseal/go@v1.9.0` and supports the same key and password token
+The Go implementation is available with `go get github.com/MohanDholu/kivoseal/go@v1.10.0` and supports the same key and password token
 formats. Tests include interoperability vectors in both directions. See
 [RELEASE.md](https://github.com/MohanDholu/kivoseal/blob/main/RELEASE.md) for publishing instructions.
 
@@ -274,7 +274,7 @@ The prefix counts toward the 64 KiB AAD limit. Existing formats remain usable.
 ## Command line (1.4.0)
 
 Install the Python package or install the Go command with
-`go install github.com/MohanDholu/kivoseal/go/cmd/kivoseal@v1.9.0`.
+`go install github.com/MohanDholu/kivoseal/go/cmd/kivoseal@v1.10.0`.
 
 ```sh
 kivoseal keygen secret.key
@@ -318,7 +318,7 @@ versioned RSA key. Install `kivoseal[google]` or `kivoseal[azure]`.
 Go cloud adapters are a separate module.
 
 ```sh
-go get github.com/MohanDholu/kivoseal/go/kms@v1.9.0
+go get github.com/MohanDholu/kivoseal/go/kms@v1.10.0
 ```
 
 ```go
@@ -416,3 +416,28 @@ err = kivoseal.RotateFileWithAAD("bound.ksf", "rotated-bound.ksf", oldKey, newKe
 The CLI rotates KSF1 files. Use the AAD APIs for KSF2 files. Existing paths
 are never overwritten. Verify the new file and backups before retiring the
 old key. Rotation cannot undo exposure of older copies.
+
+## Streaming APIs (1.10.0)
+
+Use binary streams to connect KivoSeal to files, network readers or cloud
+storage adapters. Python streams must be blocking. Go accepts `io.Reader`
+and `io.Writer`.
+
+```python
+from kivoseal import encrypt_stream_with_aad, decrypt_stream_with_aad
+encrypt_stream_with_aad(source, destination, key, b"record:7")
+decrypt_stream_with_aad(encrypted_source, plaintext_destination, key, b"record:7")
+```
+
+```go
+err := kivoseal.EncryptStreamWithAAD(source, destination, key, []byte("record:7"))
+if err != nil { return err }
+err = kivoseal.DecryptStreamWithAAD(encryptedSource, plaintextDestination, key, []byte("record:7"))
+```
+
+The versions without AAD use KSF1. The AAD versions use KSF2. Stream operations
+can leave partial output on error. Decryption authenticates each frame before
+writing it, but the complete stream is verified only on successful return.
+Stage output privately and discard it on any error. The APIs do not close or
+flush caller-owned streams. Use file APIs when atomic destination publication
+is required.

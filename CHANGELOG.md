@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.10.0
+
+- Expose blocking stream encryption and decryption APIs in Python and Go for KSF1 and KSF2.
+
 ## 1.9.0
 
 - Add streaming file key rotation and a CLI rotate command for Python and Go.

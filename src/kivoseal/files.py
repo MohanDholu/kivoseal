@@ -40,17 +40,55 @@ def _check_context(associated_data):
             raise ValueError("associated data exceeds the 64 KiB limit")
 
 
+def _read_some(source, size):
+    data = source.read(size)
+    if data is None:
+        raise BlockingIOError("stream must be blocking")
+    if not isinstance(data, bytes) or len(data) > size:
+        raise ValueError("stream must return at most the requested bytes")
+    return data
+
+
+def _read_chunk(source):
+    first = _read_some(source, _CHUNK)
+    if not first or len(first) == _CHUNK:
+        return first
+    parts = bytearray(first)
+    while len(parts) < _CHUNK:
+        part = _read_some(source, _CHUNK - len(parts))
+        if not part:
+            break
+        parts.extend(part)
+    return bytes(parts)
+
+
+class _FullWriter:
+    def __init__(self, output):
+        self.output = output
+
+    def write(self, data):
+        remaining = memoryview(data)
+        while remaining:
+            count = self.output.write(remaining)
+            if count is None:
+                raise BlockingIOError("stream must be blocking")
+            if not isinstance(count, int) or count <= 0 or count > len(remaining):
+                raise OSError("invalid stream write")
+            remaining = remaining[count:]
+        return len(data)
+
+
 def _read_exact(source, size: int) -> bytes:
     if size == 0:
         return b""
-    first = source.read(size)
+    first = _read_some(source, size)
     if not first:
         raise DecryptionError("Invalid encrypted file")
     if len(first) == size:
         return first
     parts = bytearray(first)
     while len(parts) < size:
-        part = source.read(size - len(parts))
+        part = _read_some(source, size - len(parts))
         if not part:
             raise DecryptionError("Invalid encrypted file")
         parts.extend(part)
@@ -64,7 +102,7 @@ def _encrypt_stream(source, output, key: bytes, salt: bytes, associated_data=Non
     output.write(header)
     index = 0
     while True:
-        data = source.read(_CHUNK)
+        data = _read_chunk(source)
         if data and index >= _MAX_CHUNKS:
             raise ValueError("file exceeds the 64 GiB limit")
         nonce, aad = _frame_params(header, index, len(data), associated_data)
@@ -93,7 +131,7 @@ def _decrypt_stream(source, output, key: bytes, associated_data=None) -> None:
         except InvalidTag as exc:
             raise DecryptionError("Invalid encrypted file") from exc
         if size == 0:
-            if source.read(1):
+            if _read_some(source, 1):
                 raise DecryptionError("Invalid encrypted file")
             return
         output.write(data)
@@ -212,3 +250,26 @@ def rotate_file_with_aad(source, destination, old_key: bytes, new_key: bytes,
     if associated_data is None:
         raise TypeError("associated data must be bytes")
     _rotate_file(source, destination, old_key, new_key, associated_data)
+
+def encrypt_stream(source, destination, key: bytes) -> None:
+    """Encrypt blocking binary streams as KSF1. Output may be partial on error."""
+    _encrypt_stream(source, _FullWriter(destination), key, os.urandom(32))
+
+
+def decrypt_stream(source, destination, key: bytes) -> None:
+    """Decrypt KSF1. Discard output if an error occurs before completion."""
+    _decrypt_stream(source, _FullWriter(destination), key)
+
+
+def encrypt_stream_with_aad(source, destination, key: bytes, associated_data: bytes) -> None:
+    """Encrypt blocking binary streams as KSF2 with external context."""
+    if associated_data is None:
+        raise TypeError("associated data must be bytes")
+    _encrypt_stream(source, _FullWriter(destination), key, os.urandom(32), associated_data)
+
+
+def decrypt_stream_with_aad(source, destination, key: bytes, associated_data: bytes) -> None:
+    """Decrypt KSF2. Discard output if an error occurs before completion."""
+    if associated_data is None:
+        raise TypeError("associated data must be bytes")
+    _decrypt_stream(source, _FullWriter(destination), key, associated_data)
