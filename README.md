@@ -13,7 +13,7 @@ python -m pip install kivoseal
 Python 3.10 or newer and Go 1.26 or newer are required. Keep the Go toolchain updated with security patches. For Go, run the following inside your module.
 
 ```sh
-go get github.com/MohanDholu/kivoseal/go@v1.1.0
+go get github.com/MohanDholu/kivoseal/go@v1.2.0
 ```
 
 ## Use
@@ -67,7 +67,7 @@ Password tokens use scrypt (N=131072, r=8, p=1) with a fresh 16-byte salt and AE
 
 ## Python and Go releases
 
-The Go implementation is available with `go get github.com/MohanDholu/kivoseal/go@v1.1.0` and supports the same key and password token
+The Go implementation is available with `go get github.com/MohanDholu/kivoseal/go@v1.2.0` and supports the same key and password token
 formats. Tests include interoperability vectors in both directions. See
 [RELEASE.md](https://github.com/MohanDholu/kivoseal/blob/main/RELEASE.md) for publishing instructions.
 
@@ -208,3 +208,32 @@ SBX2 contains the four ASCII bytes `SBX2`, a 12-byte nonce and AES-GCM
 ciphertext with its 16-byte tag, encoded as padded URL-safe Base64. The GCM
 associated data is `SBX2` followed by the four-byte big-endian context length
 and the context bytes.
+
+## Keyrings (1.2.0)
+
+A keyring selects an active key for encryption and can decrypt with older
+named keys. Load keys from a secure key store and retain old keys until
+migration and backup verification are complete.
+
+```python
+from kivoseal import Keyring
+ring = Keyring({"old": old_key, "current": current_key}, "current")
+token = ring.encrypt(b"hello", b"record:7")
+plaintext = ring.decrypt(token, b"record:7")
+rotated = ring.rotate(token, b"record:7")
+```
+
+```go
+ring, err := kivoseal.NewKeyring(map[string][]byte{"old": oldKey, "current": currentKey}, "current")
+if err != nil { return err }
+token, err := ring.Encrypt([]byte("hello"), []byte("record:7"))
+if err != nil { return err }
+plaintext, err := ring.Decrypt(token, []byte("record:7"))
+```
+
+Key IDs are 1–64 ASCII letters, digits, underscores or hyphens. KSK1 tokens
+contain the ID in cleartext and an SBX2 token. The ID is authenticated using
+context consisting of `KivoSeal/keyring/v1\0` (with a final zero byte), the
+one-byte ID length, the ID and the caller's context. This prefix counts toward
+the 64 KiB AAD limit. Keys are copied when constructing a keyring. Keyrings
+do not store or retrieve keys from external services.

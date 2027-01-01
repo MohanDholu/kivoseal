@@ -13,7 +13,7 @@
 4. In GitHub repository Settings > Environments, create `pypi`. You can add
    required reviewers to approve releases.
 5. Commit the workflow to the repository. Push a new tag matching the version
-   in `pyproject.toml`, such as `v1.1.0`. The workflow tests, builds and uploads
+   in `pyproject.toml`, such as `v1.2.0`. The workflow tests, builds and uploads
    the Python distribution with attestations. The `go/v...` tags are separate.
 6. Check the Actions run and the release files on the PyPI project page for
    provenance. If the name is unavailable, choose a distribution name you own

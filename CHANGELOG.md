@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.0
+
+- Add Python and Go keyrings with named active keys and authenticated key IDs.
+- Support rotation to the active key and preserve caller context.
+
 ## 1.1.0
 
 - Add external associated data for key-based tokens in Python and Go.

@@ -194,3 +194,5 @@ def rotate_key_with_aad(token: str, old_key: bytes, new_key: bytes, associated_d
     if hmac.compare_digest(old_key, new_key):
         raise ValueError("new key must differ from old key")
     return encrypt_with_aad(decrypt_with_aad(token, old_key, associated_data), new_key, associated_data)
+
+from .keyring import Keyring
