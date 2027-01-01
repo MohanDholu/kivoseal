@@ -4,11 +4,14 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "kivoseal"
-version = "1.3.0"
+version = "1.4.0"
 description = "Authenticated encryption, key rotation and streaming file encryption with AES-256-GCM"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = ["cryptography>=51.0.1"]
+
+[project.scripts]
+kivoseal = "kivoseal.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

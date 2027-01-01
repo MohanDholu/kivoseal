@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.0
+
+- Add Python and Go command-line tools for key generation and file encryption and decryption.
+
 ## 1.3.0
 
 - Add envelope encryption with pluggable key wrapping and verified rewrapping in Python and Go.

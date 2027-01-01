@@ -13,7 +13,7 @@ python -m pip install kivoseal
 Python 3.10 or newer and Go 1.26 or newer are required. Keep the Go toolchain updated with security patches. For Go, run the following inside your module.
 
 ```sh
-go get github.com/MohanDholu/kivoseal/go@v1.3.0
+go get github.com/MohanDholu/kivoseal/go@v1.4.0
 ```
 
 ## Use
@@ -67,7 +67,7 @@ Password tokens use scrypt (N=131072, r=8, p=1) with a fresh 16-byte salt and AE
 
 ## Python and Go releases
 
-The Go implementation is available with `go get github.com/MohanDholu/kivoseal/go@v1.3.0` and supports the same key and password token
+The Go implementation is available with `go get github.com/MohanDholu/kivoseal/go@v1.4.0` and supports the same key and password token
 formats. Tests include interoperability vectors in both directions. See
 [RELEASE.md](https://github.com/MohanDholu/kivoseal/blob/main/RELEASE.md) for publishing instructions.
 
@@ -270,3 +270,19 @@ key, and an SBX2 payload, separated by periods. The wrapper and payload use
 separate contexts prefixed by `KivoSeal/envelope/v1`, a zero byte, the ASCII
 word `wrap` or `data`, and another zero byte. The caller's AAD follows.
 The prefix counts toward the 64 KiB AAD limit. Existing formats remain usable.
+
+## Command line (1.4.0)
+
+Install the Python package or install the Go command with
+`go install github.com/MohanDholu/kivoseal/go/cmd/kivoseal@v1.4.0`.
+
+```sh
+kivoseal keygen secret.key
+kivoseal encrypt --key-file secret.key input.txt input.ksf
+kivoseal decrypt --key-file secret.key input.ksf restored.txt
+```
+
+Both commands use the same raw 32-byte key files and KSF1 format.
+Key generation and file operations refuse to overwrite existing destinations.
+Store the key in a protected location and retain a secure backup. Anyone with
+the key can decrypt the files. File names and sizes remain visible.
